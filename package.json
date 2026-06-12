@@ -1,0 +1,30 @@
+{
+  "name": "hmi-editor",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "collab": "node server/collab-server.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "start": "node server/collab-server.mjs"
+  },
+  "dependencies": {
+    "@blocksuite/blocks": "0.19.5",
+    "@blocksuite/presets": "0.19.5",
+    "@blocksuite/store": "0.19.5",
+    "@hocuspocus/provider": "^4.1.1",
+    "@hocuspocus/server": "^4.1.1",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "yjs": "^13.6.31"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vite": "^7.1.5"
+  }
+}

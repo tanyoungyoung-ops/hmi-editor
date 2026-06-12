@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: hmi-editor
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    envVars:
+      - key: NODE_VERSION
+        value: 20.19.0
