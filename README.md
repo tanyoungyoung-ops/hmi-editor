@@ -28,3 +28,11 @@ Use this repository as a Render Web Service.
 - Environment: `NODE_VERSION=20.19.0`
 
 The app uses one public port for the editor UI, REST API, and WebSocket collaboration.
+
+## Team Component Library
+
+When logged in to the team workspace, custom pasted HTML components are saved to the collaboration server.
+
+- Editors and admins can add, import, delete, and refresh team HTML components.
+- Viewers can use the shared component library in read-only mode.
+- Existing canvas instances keep their embedded HTML even if the source library component is removed later.

@@ -66,6 +66,8 @@ type HtmlComponentDefinition = {
   html: string
   width: number
   height: number
+  createdAt?: string
+  updatedAt?: string
 }
 
 type HtmlComponentLibraryPackage = {
@@ -1534,12 +1536,13 @@ const editorShellMarkup = `
           <div class="library-title-row">
             <h3>组件库</h3>
             <div class="library-actions">
+              <button class="icon-button" id="refreshComponentLibraryButton" type="button" aria-label="刷新团队组件库" title="刷新团队组件库">↻</button>
               <button class="icon-button" id="importComponentLibraryButton" type="button" aria-label="导入组件包" title="导入组件包">⇩</button>
               <button class="icon-button" id="exportComponentLibraryButton" type="button" aria-label="导出我的组件" title="导出我的组件">⇧</button>
               <button class="icon-button" id="openHtmlComponentDialog" type="button" aria-label="添加 HTML 组件" title="添加 HTML 组件">+</button>
             </div>
           </div>
-          <p>粘贴完整 HTML 控件代码，保存后会新增为可复用组件。</p>
+          <p>${collaborationSession ? '团队组件库会保存到协作服务，成员刷新后可复用。' : '粘贴完整 HTML 控件代码，保存后会新增为可复用组件。'}</p>
           <input class="hidden-file-input" id="componentLibraryImportInput" type="file" accept="application/json,.json" />
           <div id="componentLibraryList"></div>
         </div>
@@ -2194,6 +2197,7 @@ async function loginToTeam(username: string, password: string) {
   saveStoredCollaborationSession(result)
   await loadTeamDocuments()
   await loadTeamUsers()
+  await loadTeamComponentLibrary()
   renderWorkspaceHome()
 }
 
@@ -2220,6 +2224,7 @@ async function validateStoredSession() {
     saveStoredCollaborationSession(collaborationSession)
     await loadTeamDocuments()
     await loadTeamUsers()
+    await loadTeamComponentLibrary()
     return true
   } catch {
     collaborationSession = null
@@ -2762,6 +2767,51 @@ function saveHtmlComponentDefinitions() {
   }
 }
 
+function replaceHtmlComponentDefinitions(nextDefinitions: HtmlComponentDefinition[]) {
+  htmlComponentDefinitions.splice(0, htmlComponentDefinitions.length, ...nextDefinitions)
+  nextHtmlComponentIndex = Math.max(1, htmlComponentDefinitions.length + 1)
+  saveHtmlComponentDefinitions()
+  renderComponentLibrary()
+}
+
+async function loadTeamComponentLibrary() {
+  if (!collaborationSession) return
+
+  try {
+    const result = await apiRequest<{ components: HtmlComponentDefinition[] }>('/component-library')
+    const usedIds = new Set<string>()
+    const definitions = result.components
+      .map((item, index) => coerceHtmlComponentDefinition(item, `HTML 组件 ${index + 1}`, usedIds))
+      .filter((item): item is HtmlComponentDefinition => !!item)
+    replaceHtmlComponentDefinitions(definitions)
+  } catch (error) {
+    console.warn('Failed to load team component library', error)
+  }
+}
+
+async function refreshTeamComponentLibrary(showNotice = false) {
+  if (!collaborationSession) {
+    renderComponentLibrary()
+    if (showNotice) window.alert('当前是本地工作台，组件库已从本机缓存刷新。')
+    return
+  }
+
+  await loadTeamComponentLibrary()
+  if (showNotice) window.alert('团队组件库已刷新。')
+}
+
+async function createTeamComponentDefinition(definition: HtmlComponentDefinition) {
+  const result = await apiRequest<{ component: HtmlComponentDefinition }>('/component-library', {
+    method: 'POST',
+    body: JSON.stringify(definition),
+  })
+  return coerceHtmlComponentDefinition(result.component, definition.name)
+}
+
+async function deleteTeamComponentDefinition(definitionId: string) {
+  await apiRequest(`/component-library/${encodeURIComponent(definitionId)}`, { method: 'DELETE' })
+}
+
 function downloadTextFile(filename: string, text: string, type = 'application/json') {
   const blob = new Blob([text], { type })
   const url = URL.createObjectURL(blob)
@@ -2777,7 +2827,7 @@ function downloadTextFile(filename: string, text: string, type = 'application/js
 
 function exportHtmlComponentLibrary() {
   if (htmlComponentDefinitions.length === 0) {
-    window.alert('我的组件库还是空的，先添加一个 HTML 组件再导出。')
+    window.alert(`${collaborationSession ? '团队' : '我的'}组件库还是空的，先添加一个 HTML 组件再导出。`)
     return
   }
 
@@ -2790,7 +2840,12 @@ function exportHtmlComponentLibrary() {
   downloadTextFile('hmi-html-component-library.json', JSON.stringify(payload, null, 2))
 }
 
-function importHtmlComponentLibrary(raw: string) {
+async function importHtmlComponentLibrary(raw: string) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
   const importedItems = readHtmlComponentPayload(raw)
   const usedIds = new Set(htmlComponentDefinitions.map((definition) => definition.id))
   const importedDefinitions = importedItems
@@ -2802,7 +2857,21 @@ function importHtmlComponentLibrary(raw: string) {
     return
   }
 
-  htmlComponentDefinitions.push(...importedDefinitions)
+  if (collaborationSession) {
+    try {
+      const savedDefinitions = (
+        await Promise.all(importedDefinitions.map((definition) => createTeamComponentDefinition(definition)))
+      ).filter((item): item is HtmlComponentDefinition => !!item)
+      htmlComponentDefinitions.push(...savedDefinitions)
+    } catch (error) {
+      console.error(error)
+      window.alert('导入失败：团队组件库暂时无法保存，请稍后再试。')
+      return
+    }
+  } else {
+    htmlComponentDefinitions.push(...importedDefinitions)
+  }
+
   nextHtmlComponentIndex = Math.max(nextHtmlComponentIndex, htmlComponentDefinitions.length + 1)
   saveHtmlComponentDefinitions()
   renderComponentLibrary()
@@ -4117,7 +4186,7 @@ function renderComponentLibrary() {
         <div class="library-card">
           <div class="library-head">
             <div class="library-name">${escapeHtml(definition.name)}</div>
-            <span class="status-dot">我的</span>
+            <span class="status-dot">${collaborationSession ? '团队' : '我的'}</span>
           </div>
           <div class="library-preview">
             <div class="html-component-preview" style="width: ${definition.width}px; height: ${definition.height}px; transform: scale(${Math.min(1, 204 / definition.width, 48 / definition.height)});">
@@ -4126,7 +4195,7 @@ function renderComponentLibrary() {
           </div>
           <div class="library-card-actions">
             <button class="primary-button" data-insert-html-component="${definition.id}" type="button">插入组件</button>
-            <button class="icon-button" data-delete-html-component="${definition.id}" type="button" aria-label="从我的组件库删除">×</button>
+            <button class="icon-button" data-delete-html-component="${definition.id}" type="button" aria-label="删除组件">×</button>
           </div>
         </div>
       `
@@ -4146,7 +4215,7 @@ function renderComponentLibrary() {
     <div class="library-section-title">我的组件</div>
     ${
       customCards ||
-      '<div class="library-empty">还没有自定义 HTML 组件。点击组件库右上角 +，粘贴完整控件代码后即可复用。</div>'
+      `<div class="library-empty">还没有${collaborationSession ? '团队' : '自定义'} HTML 组件。点击组件库右上角 +，粘贴完整控件代码后即可复用。</div>`
     }
   `
 
@@ -4156,11 +4225,11 @@ function renderComponentLibrary() {
     button.addEventListener('click', () => addHtmlComponentInstance(button.dataset.insertHtmlComponent ?? ''))
   })
   list.querySelectorAll<HTMLElement>('[data-delete-html-component]').forEach((button) => {
-    button.addEventListener('click', () => deleteHtmlComponentDefinition(button.dataset.deleteHtmlComponent ?? ''))
+    button.addEventListener('click', () => void deleteHtmlComponentDefinition(button.dataset.deleteHtmlComponent ?? ''))
   })
 }
 
-function addHtmlComponentDefinition() {
+async function addHtmlComponentDefinition() {
   if (!canEditDocument()) {
     showReadOnlyNotice()
     return
@@ -4180,12 +4249,24 @@ function addHtmlComponentDefinition() {
   }
 
   const measuredSize = measureHtmlComponent(html, fallbackWidth, fallbackHeight)
-  const definition: HtmlComponentDefinition = {
+  let definition: HtmlComponentDefinition = {
     id: crypto.randomUUID(),
     name: nameInput?.value.trim() || `HTML 组件 ${nextHtmlComponentIndex}`,
     html,
     width: measuredSize.width,
     height: measuredSize.height,
+  }
+
+  if (collaborationSession) {
+    try {
+      const teamDefinition = await createTeamComponentDefinition(definition)
+      if (!teamDefinition) throw new Error('INVALID_COMPONENT')
+      definition = teamDefinition
+    } catch (error) {
+      console.error(error)
+      window.alert('保存失败：团队组件库暂时无法写入，请稍后再试。')
+      return
+    }
   }
 
   nextHtmlComponentIndex += 1
@@ -4198,7 +4279,7 @@ function addHtmlComponentDefinition() {
   renderComponentLibrary()
 }
 
-function deleteHtmlComponentDefinition(definitionId: string) {
+async function deleteHtmlComponentDefinition(definitionId: string) {
   if (!canEditDocument()) {
     showReadOnlyNotice()
     return
@@ -4207,8 +4288,18 @@ function deleteHtmlComponentDefinition(definitionId: string) {
   const definition = htmlComponentDefinitions.find((item) => item.id === definitionId)
   if (!definition) return
 
-  const confirmed = window.confirm(`从我的组件库删除“${definition.name}”？画布中已经插入的实例不会被删除。`)
+  const confirmed = window.confirm(`从${collaborationSession ? '团队' : '我的'}组件库删除“${definition.name}”？画布中已经插入的实例不会被删除。`)
   if (!confirmed) return
+
+  if (collaborationSession) {
+    try {
+      await deleteTeamComponentDefinition(definitionId)
+    } catch (error) {
+      console.error(error)
+      window.alert('删除失败：你可能没有删除这个组件的权限，或协作服务暂时不可用。')
+      return
+    }
+  }
 
   const index = htmlComponentDefinitions.findIndex((item) => item.id === definitionId)
   if (index >= 0) htmlComponentDefinitions.splice(index, 1)
@@ -4980,7 +5071,10 @@ function bindGlobalControls() {
   })
   document.getElementById('openHtmlComponentDialog')?.addEventListener('click', openHtmlComponentDialog)
   document.getElementById('closeHtmlComponentDialog')?.addEventListener('click', closeHtmlComponentDialog)
-  document.getElementById('addHtmlComponentButton')?.addEventListener('click', addHtmlComponentDefinition)
+  document.getElementById('addHtmlComponentButton')?.addEventListener('click', () => void addHtmlComponentDefinition())
+  document
+    .getElementById('refreshComponentLibraryButton')
+    ?.addEventListener('click', () => void refreshTeamComponentLibrary(true))
   document.getElementById('exportComponentLibraryButton')?.addEventListener('click', exportHtmlComponentLibrary)
   document.getElementById('importComponentLibraryButton')?.addEventListener('click', () => {
     document.getElementById('componentLibraryImportInput')?.click()
@@ -5001,7 +5095,7 @@ function bindGlobalControls() {
     if (!file) return
 
     try {
-      importHtmlComponentLibrary(await file.text())
+      await importHtmlComponentLibrary(await file.text())
     } catch (error) {
       console.error(error)
       window.alert('组件包读取失败，请确认导入的是 JSON 文件。')

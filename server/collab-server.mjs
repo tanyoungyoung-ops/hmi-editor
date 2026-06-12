@@ -103,9 +103,38 @@ function publicDocument(document) {
   return publicDoc
 }
 
+function normalizeHtmlComponentDefinition(value, fallbackName = 'HTML 组件') {
+  if (!value || typeof value !== 'object') return null
+
+  const html = String(value.html || '').trim()
+  if (!html) return null
+
+  return {
+    id: typeof value.id === 'string' && value.id.trim() ? value.id.trim() : crypto.randomUUID(),
+    name: typeof value.name === 'string' && value.name.trim() ? value.name.trim() : fallbackName,
+    html,
+    width: Math.max(Number(value.width) || 320, 40),
+    height: Math.max(Number(value.height) || 120, 32),
+    createdAt: typeof value.createdAt === 'string' ? value.createdAt : now(),
+    updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : now(),
+    ownerId: typeof value.ownerId === 'string' ? value.ownerId : null,
+  }
+}
+
+function publicHtmlComponentDefinition(definition) {
+  if (!definition) return null
+  const { ownerId, ...publicDefinition } = definition
+  return publicDefinition
+}
+
 function normalizeDb(input) {
   const users = Array.isArray(input?.users) && input.users.length > 0 ? input.users : seedUsers
   const documents = Array.isArray(input?.documents) ? input.documents : []
+  const componentLibrary = Array.isArray(input?.componentLibrary)
+    ? input.componentLibrary
+        .map((item, index) => normalizeHtmlComponentDefinition(item, `HTML 组件 ${index + 1}`))
+        .filter(Boolean)
+    : []
   const sessions = input?.sessions && typeof input.sessions === 'object' ? input.sessions : {}
 
   return {
@@ -113,6 +142,7 @@ function normalizeDb(input) {
     users,
     sessions,
     documents,
+    componentLibrary,
   }
 }
 
@@ -347,6 +377,40 @@ app.delete('/api/documents/:id', requireSession, requireDocumentEditor, async (r
   }
 
   db.documents = db.documents.filter((item) => item.id !== request.params.id)
+  await saveDb()
+  response.json({ ok: true })
+})
+
+app.get('/api/component-library', requireSession, (_request, response) => {
+  response.json({
+    components: db.componentLibrary.map(publicHtmlComponentDefinition).filter(Boolean),
+  })
+})
+
+app.post('/api/component-library', requireSession, requireDocumentEditor, async (request, response) => {
+  const definition = normalizeHtmlComponentDefinition(request.body, `HTML 组件 ${db.componentLibrary.length + 1}`)
+  if (!definition) {
+    response.status(400).json({ error: 'INVALID_COMPONENT' })
+    return
+  }
+
+  definition.id = crypto.randomUUID()
+  definition.ownerId = request.user.id
+  definition.createdAt = now()
+  definition.updatedAt = definition.createdAt
+  db.componentLibrary.unshift(definition)
+  await saveDb()
+  response.json({ component: publicHtmlComponentDefinition(definition) })
+})
+
+app.delete('/api/component-library/:id', requireSession, requireDocumentEditor, async (request, response) => {
+  const definition = db.componentLibrary.find((item) => item.id === request.params.id)
+  if (!definition) {
+    response.status(404).json({ error: 'NOT_FOUND' })
+    return
+  }
+
+  db.componentLibrary = db.componentLibrary.filter((item) => item.id !== request.params.id)
   await saveDb()
   response.json({ ok: true })
 })
