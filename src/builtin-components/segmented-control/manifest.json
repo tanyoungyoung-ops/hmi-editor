@@ -1,0 +1,14 @@
+{
+  "id": "segmented-control",
+  "name": "分段选择器",
+  "category": "选择控件",
+  "kind": "segmentedControl",
+  "width": 520,
+  "height": 62,
+  "badge": "内置",
+  "description": "车机 HMI 常用分段切换控件，支持状态、文案和尺寸编辑。",
+  "defaultOptions": ["车身", "门窗", "灯光", "能源"],
+  "defaultSelectedIndex": 0,
+  "previewOptions": ["车身", "门窗", "能源"],
+  "previewSelectedIndex": 1
+}

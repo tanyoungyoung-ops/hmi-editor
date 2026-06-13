@@ -4,10 +4,11 @@ import type { AffineEditorContainer } from '@blocksuite/presets'
 import { DocCollection, Schema } from '@blocksuite/store'
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import * as Y from 'yjs'
+import { builtinComponentDefinitions, type BuiltinComponentDefinition } from './builtin-components/registry'
 
 effects()
 
-type HmiComponentType = 'segmentedControl' | 'htmlComponent'
+type HmiComponentType = 'segmentedControl' | 'htmlComponent' | 'text'
 
 type HmiBaseComponentInstance = {
   id: string
@@ -20,10 +21,19 @@ type HmiBaseComponentInstance = {
   height: number
 }
 
+type HmiPrototypeInteraction = {
+  trigger: 'click'
+  pageId: string
+  frameId: string
+}
+
+type HmiSegmentedOptionInteraction = HmiPrototypeInteraction | null
+
 type HmiSegmentedComponentInstance = HmiBaseComponentInstance & {
   type: 'segmentedControl'
   selectedIndex: number
   options: string[]
+  optionInteractions?: HmiSegmentedOptionInteraction[]
 }
 
 type HmiHtmlComponentInstance = HmiBaseComponentInstance & {
@@ -32,7 +42,23 @@ type HmiHtmlComponentInstance = HmiBaseComponentInstance & {
   html: string
 }
 
-type HmiComponentInstance = HmiSegmentedComponentInstance | HmiHtmlComponentInstance
+type HmiTextAlign = 'left' | 'center' | 'right'
+type HmiTextResizeMode = 'autoWidth' | 'autoHeight' | 'fixed'
+
+type HmiTextComponentInstance = HmiBaseComponentInstance & {
+  type: 'text'
+  text: string
+  fontFamily: string
+  fontSize: number
+  fontWeight: number
+  color: string
+  textAlign: HmiTextAlign
+  lineHeight: number
+  letterSpacing: number
+  textResizeMode: HmiTextResizeMode
+}
+
+type HmiComponentInstance = HmiSegmentedComponentInstance | HmiHtmlComponentInstance | HmiTextComponentInstance
 
 type HmiFrameInstance = {
   id: string
@@ -76,6 +102,8 @@ type HtmlComponentLibraryPackage = {
   components: HtmlComponentDefinition[]
 }
 
+type LibraryTab = 'builtins' | 'custom'
+
 type HmiSavedDocument = {
   id: string
   name: string
@@ -86,6 +114,7 @@ type HmiSavedDocument = {
   canvasScale: number
   canvasPanX: number
   canvasPanY: number
+  canvasBackground: string
   nextComponentIndex: number
   nextFrameIndex: number
   nextPageIndex: number
@@ -144,6 +173,12 @@ const DOCUMENT_STORAGE_KEY = 'hmi-builder.documents.v1'
 const COLLAB_SESSION_STORAGE_KEY = 'hmi-builder.collab-session.v1'
 const PREVIEW_DOCUMENT_STORAGE_PREFIX = 'hmi-builder.preview.'
 const LOCAL_COLLAB_ORIGIN = 'hmi-local-save'
+const DEFAULT_FRAME_FILL = '#ffffff'
+const LEGACY_DEFAULT_FRAME_FILL = '#111821'
+const DEFAULT_TEXT_FONT_FAMILY = 'PingFang SC'
+const DEFAULT_TEXT_COLOR = '#111827'
+let activeLibraryTab: LibraryTab = 'builtins'
+const DEFAULT_CANVAS_BACKGROUND = '#eef1f6'
 const htmlComponentDefinitions: HtmlComponentDefinition[] = loadHtmlComponentDefinitions()
 let savedDocuments: HmiSavedDocument[] = loadSavedDocuments()
 let activeDocumentId: string | null = null
@@ -157,6 +192,8 @@ let collaborationPresences: CollaborationPresence[] = []
 let teamUsers: CollaborationUser[] = []
 let isApplyingRemoteDocument = false
 let selectionTarget: SelectionTarget = null
+let activeEditorTool: 'select' | 'text' = 'select'
+let editingTextComponentId: string | null = null
 let nextComponentIndex = 1
 let nextFrameIndex = 1
 let nextHtmlComponentIndex = htmlComponentDefinitions.length + 1
@@ -164,10 +201,14 @@ let nextPageIndex = 2
 let canvasScale = 1
 let canvasPanX = 0
 let canvasPanY = 0
+let canvasBackground = DEFAULT_CANVAS_BACKGROUND
 let isSpacePressed = false
 let activeDropFrameId: string | null = null
 let selectedTargetKeys = new Set<string>()
 let documentSaveTimer: number | null = null
+let layerClickTimer: number | null = null
+let pageContextMenuPageId: string | null = null
+let prototypeInteractionTarget: { componentId: string; optionIndex: number } | null = null
 
 const segmentIconPaths = [
   'M160 512h704c0-212.052-171.948-384-384-384S160 299.948 160 512z m640 64H160c0 212.052 171.948 384 384 384s384-171.948 384-384h-64z',
@@ -193,7 +234,6 @@ const styles = `
     --accent: #0d99ff;
     --accent-strong: #0877d6;
     --canvas-bg: #eef1f6;
-    --canvas-grid: rgba(47, 71, 112, 0.08);
     font-family: Inter, "PingFang SC", "SF Pro Display", sans-serif;
   }
 
@@ -665,10 +705,28 @@ const styles = `
     padding: 16px;
   }
 
+  .right-content {
+    font-size: 11px;
+  }
+
+  .left-content {
+    font-size: 11px;
+    padding-right: 15px;
+  }
+
   .section-card {
     padding-bottom: 18px;
     margin-bottom: 18px;
     border-bottom: 1px solid var(--border);
+  }
+
+  .left-content .section-card {
+    width: 208px;
+    max-width: 100%;
+  }
+
+  .left-content .section-card:first-child {
+    min-height: 400px;
   }
 
   .section-card:last-child {
@@ -689,6 +747,21 @@ const styles = `
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  .left-content .section-title {
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .right-content .section-title,
+  .right-content .field-label,
+  .right-content .hint,
+  .right-content .property-empty,
+  .right-content .primary-button,
+  .right-content .secondary-button,
+  .right-content .danger-button {
+    font-size: 11px;
   }
 
   .icon-button {
@@ -720,6 +793,25 @@ const styles = `
     border: 1px solid transparent;
     color: var(--text);
     text-align: left;
+    cursor: default;
+    user-select: none;
+  }
+
+  .left-content .page-item,
+  .left-content .layer-item {
+    font-size: 11px;
+  }
+
+  .left-content .page-item {
+    height: 24px;
+    min-height: 24px;
+    border-radius: 8px;
+  }
+
+  .page-item:focus-visible,
+  .layer-item:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .page-item.is-active,
@@ -743,10 +835,56 @@ const styles = `
     white-space: nowrap;
   }
 
+  .layer-rename-input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    outline: none;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    font: inherit;
+  }
+
+  .page-context-menu {
+    position: fixed;
+    z-index: 60;
+    min-width: 150px;
+    padding: 6px;
+    border-radius: 10px;
+    background: rgba(37, 38, 44, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  }
+
+  .page-context-menu button {
+    width: 100%;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #ff7c7c;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .page-context-menu button:hover:not(:disabled) {
+    background: rgba(255, 92, 92, 0.12);
+  }
+
+  .page-context-menu button:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
   .layer-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 0;
   }
 
   .layer-item.is-child {
@@ -766,11 +904,7 @@ const styles = `
     position: relative;
     min-width: 0;
     overflow: hidden;
-    background:
-      linear-gradient(var(--canvas-grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--canvas-grid) 1px, transparent 1px),
-      var(--canvas-bg);
-    background-size: 24px 24px, 24px 24px, auto;
+    background: var(--canvas-bg);
   }
 
   .canvas-viewport {
@@ -783,6 +917,15 @@ const styles = `
 
   .canvas-viewport.is-panning {
     cursor: grabbing;
+  }
+
+  body.is-text-tool .canvas-viewport {
+    cursor: crosshair;
+  }
+
+  body.is-text-tool .hmi-frame,
+  body.is-text-tool .hmi-component-frame {
+    cursor: crosshair;
   }
 
   .read-only-banner {
@@ -844,7 +987,6 @@ const styles = `
     border: 1px solid rgba(30, 36, 52, 0.14);
     background: #111821;
     border-radius: 2px;
-    box-shadow: 0 18px 44px rgba(20, 28, 42, 0.22);
   }
 
   .hmi-frame-label {
@@ -868,6 +1010,56 @@ const styles = `
     touch-action: none;
   }
 
+  .hmi-component-frame .hmi-segmented-root {
+    pointer-events: none;
+  }
+
+  .hmi-component-frame .hmi-segment-item {
+    cursor: move;
+  }
+
+  .hmi-component-frame.is-text-editing {
+    cursor: text;
+  }
+
+  .hmi-text-root {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+    overflow: hidden;
+    word-break: break-word;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .hmi-text-root.is-auto-width {
+    white-space: pre;
+  }
+
+  .hmi-text-root.is-auto-height,
+  .hmi-text-root.is-fixed {
+    white-space: pre-wrap;
+  }
+
+  .hmi-component-frame.is-text-editing .hmi-text-root {
+    user-select: text;
+    pointer-events: auto;
+  }
+
+  .hmi-text-content {
+    width: 100%;
+    min-width: 0;
+    min-height: 1em;
+    outline: none;
+    cursor: inherit;
+  }
+
+  .hmi-text-content:empty::before {
+    content: attr(data-placeholder);
+    color: rgba(17, 24, 39, 0.34);
+  }
+
   .hmi-frame.is-selected,
   .hmi-component-frame.is-selected {
     outline: 2px solid var(--accent);
@@ -877,9 +1069,7 @@ const styles = `
   .hmi-frame.is-drop-target {
     outline: 2px solid #40c4ff;
     outline-offset: 4px;
-    box-shadow:
-      0 0 0 8px rgba(13, 153, 255, 0.12),
-      0 18px 44px rgba(20, 28, 42, 0.22);
+    box-shadow: 0 0 0 8px rgba(13, 153, 255, 0.12);
   }
 
   .selection-marquee {
@@ -1234,17 +1424,52 @@ const styles = `
     gap: 12px;
   }
 
-  .library-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
   .floating-library p {
     margin: 0 0 12px;
     color: var(--text-secondary);
     font-size: 12px;
     line-height: 1.5;
+  }
+
+  .library-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    padding: 3px;
+    margin: 10px 0 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .library-tab {
+    min-height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .library-tab.is-active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .library-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .library-toolbar .secondary-button {
+    min-height: 32px;
+    font-size: 11px;
+  }
+
+  .library-toolbar .secondary-button.is-wide {
+    grid-column: 1 / -1;
   }
 
   .library-section-title {
@@ -1288,6 +1513,13 @@ const styles = `
   .library-name {
     font-size: 13px;
     font-weight: 800;
+  }
+
+  .library-meta {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.35;
   }
 
   .status-dot {
@@ -1342,6 +1574,7 @@ const styles = `
     pointer-events: none;
   }
 
+  .library-component-preview,
   .html-component-preview {
     width: 100%;
     height: 100%;
@@ -1484,6 +1717,36 @@ const styles = `
     line-height: 1.45;
   }
 
+  .option-editor-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .option-editor-row {
+    display: grid;
+    grid-template-columns: 1fr 32px;
+    gap: 8px;
+    align-items: end;
+  }
+
+  .option-interaction-button {
+    width: 32px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--panel-elevated);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .option-interaction-button.has-interaction {
+    background: rgba(13, 153, 255, 0.22);
+    border-color: rgba(13, 153, 255, 0.55);
+    color: #8ed0ff;
+  }
+
   .hint {
     margin: 0;
     color: var(--text-muted);
@@ -1514,7 +1777,7 @@ const editorShellMarkup = `
 
         <section class="section-card">
           <div class="section-head">
-            <div class="section-title">Frames / Layers</div>
+            <div class="section-title">Frames</div>
             <button class="icon-button" id="addFrameInlineButton" type="button" aria-label="新建 Frame">+</button>
           </div>
           <div class="layer-list" id="layerRows">
@@ -1533,16 +1796,10 @@ const editorShellMarkup = `
 
       <div class="floating-library">
         <div class="library-scroll">
-          <div class="library-title-row">
-            <h3>组件库</h3>
-            <div class="library-actions">
-              <button class="icon-button" id="refreshComponentLibraryButton" type="button" aria-label="刷新团队组件库" title="刷新团队组件库">↻</button>
-              <button class="icon-button" id="importComponentLibraryButton" type="button" aria-label="导入组件包" title="导入组件包">⇩</button>
-              <button class="icon-button" id="exportComponentLibraryButton" type="button" aria-label="导出我的组件" title="导出我的组件">⇧</button>
-              <button class="icon-button" id="openHtmlComponentDialog" type="button" aria-label="添加 HTML 组件" title="添加 HTML 组件">+</button>
-            </div>
+          <div class="library-tabs" role="tablist" aria-label="组件库分类">
+            <button class="library-tab" data-library-tab="builtins" type="button" role="tab">组件库</button>
+            <button class="library-tab" data-library-tab="custom" type="button" role="tab">我的组件</button>
           </div>
-          <p>${collaborationSession ? '团队组件库会保存到协作服务，成员刷新后可复用。' : '粘贴完整 HTML 控件代码，保存后会新增为可复用组件。'}</p>
           <input class="hidden-file-input" id="componentLibraryImportInput" type="file" accept="application/json,.json" />
           <div id="componentLibraryList"></div>
         </div>
@@ -1606,6 +1863,36 @@ const editorShellMarkup = `
         </div>
       </div>
     </div>
+
+    <div class="modal-backdrop" id="prototypeInteractionDialog" aria-hidden="true">
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="prototypeInteractionDialogTitle">
+        <div class="dialog-head">
+          <h2 class="dialog-title" id="prototypeInteractionDialogTitle">设置选项交互</h2>
+          <button class="icon-button" id="closePrototypeInteractionDialog" type="button" aria-label="关闭">×</button>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">选择交互方式</span>
+            <select class="field-select" id="prototypeInteractionTrigger">
+              <option value="click">点击</option>
+            </select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">选择跳转页面</span>
+              <select class="field-select" id="prototypeInteractionPage"></select>
+            </label>
+            <label class="field">
+              <span class="field-label">选择 Frame</span>
+              <select class="field-select" id="prototypeInteractionFrame"></select>
+            </label>
+          </div>
+          <p class="hint">预览模式下点击该选项时，会跳转到所选页面中的指定 Frame。</p>
+          <button class="primary-button" id="savePrototypeInteractionButton" type="button">保存交互</button>
+          <button class="secondary-button" id="clearPrototypeInteractionButton" type="button">清除该选项交互</button>
+        </div>
+      </div>
+    </div>
   </div>
 `
 
@@ -1615,14 +1902,21 @@ function createEditorDoc() {
   collection.start()
 
   const doc = collection.createDoc({ id: 'hmi-page-1' })
+  if (!doc) throw new Error('BlockSuite document could not be created')
 
-  doc.load(() => {
+  const initializeDoc = () => {
     const rootId = doc.addBlock('affine:page', {
       title: new doc.Text('车辆设置 HMI Prototype'),
     })
 
     doc.addBlock('affine:surface', {}, rootId)
-  })
+  }
+
+  if (typeof doc.load === 'function') {
+    doc.load(initializeDoc)
+  } else {
+    initializeDoc()
+  }
 
   collection.setDocMeta(doc.id, {
     title: '车辆设置 HMI Prototype',
@@ -1661,6 +1955,15 @@ function escapeHtml(value: string) {
     .replaceAll("'", '&#039;')
 }
 
+function normalizeFrameFill(value: unknown) {
+  const fill = typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_FRAME_FILL
+  return fill.toLowerCase() === LEGACY_DEFAULT_FRAME_FILL ? DEFAULT_FRAME_FILL : fill
+}
+
+function normalizeCanvasBackground(value: unknown) {
+  return typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_CANVAS_BACKGROUND
+}
+
 function createDefaultPage(name = 'Page 1'): HmiPageInstance {
   return {
     id: crypto.randomUUID(),
@@ -1668,6 +1971,134 @@ function createDefaultPage(name = 'Page 1'): HmiPageInstance {
     frames: [],
     components: [],
   }
+}
+
+function normalizePrototypeInteraction(value: unknown): HmiSegmentedOptionInteraction {
+  if (!value || typeof value !== 'object') return null
+
+  const candidate = value as Partial<HmiPrototypeInteraction>
+  if (
+    candidate.trigger !== 'click' ||
+    typeof candidate.pageId !== 'string' ||
+    typeof candidate.frameId !== 'string' ||
+    !candidate.pageId ||
+    !candidate.frameId
+  ) {
+    return null
+  }
+
+  return {
+    trigger: 'click',
+    pageId: candidate.pageId,
+    frameId: candidate.frameId,
+  }
+}
+
+function normalizeSegmentedInteractions(instance: HmiSegmentedComponentInstance) {
+  const interactions = Array.isArray(instance.optionInteractions) ? instance.optionInteractions : []
+  instance.optionInteractions = instance.options.map((_, index) =>
+    normalizePrototypeInteraction(interactions[index])
+  )
+  return instance.optionInteractions
+}
+
+function normalizeTextAlign(value: unknown): HmiTextAlign {
+  return value === 'center' || value === 'right' ? value : 'left'
+}
+
+function normalizeTextResizeMode(value: unknown): HmiTextResizeMode {
+  if (value === 'autoHeight' || value === 'fixed') return value
+  return 'autoWidth'
+}
+
+function textResizeModeClass(mode: HmiTextResizeMode) {
+  if (mode === 'autoHeight') return 'is-auto-height'
+  if (mode === 'fixed') return 'is-fixed'
+  return 'is-auto-width'
+}
+
+function measureTextComponent(instance: HmiTextComponentInstance) {
+  if (!document.body) {
+    return { width: instance.width, height: instance.height }
+  }
+
+  const probe = document.createElement('div')
+  probe.textContent = instance.text || '文本'
+  probe.style.position = 'fixed'
+  probe.style.left = '-10000px'
+  probe.style.top = '-10000px'
+  probe.style.visibility = 'hidden'
+  probe.style.pointerEvents = 'none'
+  probe.style.boxSizing = 'border-box'
+  probe.style.fontFamily = `${instance.fontFamily || DEFAULT_TEXT_FONT_FAMILY}, PingFang SC, sans-serif`
+  probe.style.fontSize = `${instance.fontSize}px`
+  probe.style.fontWeight = String(instance.fontWeight)
+  probe.style.lineHeight = String(instance.lineHeight)
+  probe.style.letterSpacing = `${instance.letterSpacing}px`
+  probe.style.wordBreak = 'break-word'
+  probe.style.whiteSpace = instance.textResizeMode === 'autoWidth' ? 'pre' : 'pre-wrap'
+  if (instance.textResizeMode !== 'autoWidth') probe.style.width = `${Math.max(instance.width, 24)}px`
+
+  document.body.append(probe)
+  const width = Math.ceil(probe.scrollWidth || probe.getBoundingClientRect().width)
+  const height = Math.ceil(probe.scrollHeight || probe.getBoundingClientRect().height)
+  probe.remove()
+
+  return {
+    width: Math.max(width, 12),
+    height: Math.max(height, Math.ceil(instance.fontSize * instance.lineHeight)),
+  }
+}
+
+function applyTextAutoSize(instance: HmiTextComponentInstance) {
+  if (instance.textResizeMode === 'fixed') return
+
+  const measured = measureTextComponent(instance)
+  if (instance.textResizeMode === 'autoWidth') {
+    instance.width = measured.width
+    instance.height = measured.height
+    return
+  }
+
+  instance.height = measured.height
+}
+
+function normalizeTextComponent(instance: HmiTextComponentInstance) {
+  instance.text = typeof instance.text === 'string' ? instance.text : '双击编辑文本'
+  instance.fontFamily =
+    typeof instance.fontFamily === 'string' && instance.fontFamily.trim()
+      ? instance.fontFamily.trim()
+      : DEFAULT_TEXT_FONT_FAMILY
+  instance.fontSize = Math.min(Math.max(Number(instance.fontSize) || 24, 8), 160)
+  instance.fontWeight = Math.min(Math.max(Number(instance.fontWeight) || 400, 100), 900)
+  instance.color =
+    typeof instance.color === 'string' && instance.color.trim()
+      ? instance.color.trim()
+      : DEFAULT_TEXT_COLOR
+  instance.textAlign = normalizeTextAlign(instance.textAlign)
+  instance.lineHeight = Math.min(Math.max(Number(instance.lineHeight) || 1.35, 0.8), 3)
+  instance.letterSpacing = Math.min(Math.max(Number(instance.letterSpacing) || 0, -20), 80)
+  instance.textResizeMode = normalizeTextResizeMode(instance.textResizeMode)
+  applyTextAutoSize(instance)
+  return instance
+}
+
+function cleanPagePrototypeInteractions(pageId: string) {
+  pages.forEach((page) => {
+    page.components.forEach((component) => {
+      if (component.type !== 'segmentedControl' || !Array.isArray(component.optionInteractions)) return
+
+      component.optionInteractions = component.optionInteractions.map((interaction) =>
+        interaction?.pageId === pageId ? null : interaction
+      )
+    })
+  })
+}
+
+function isValidPrototypeInteraction(interaction: HmiSegmentedOptionInteraction) {
+  if (!interaction) return false
+  const page = pages.find((item) => item.id === interaction.pageId)
+  return !!page?.frames.some((frame) => frame.id === interaction.frameId)
 }
 
 function createBlankDocument(name = `HMI Layers ${savedDocuments.length + 1}`): HmiSavedDocument {
@@ -1684,6 +2115,7 @@ function createBlankDocument(name = `HMI Layers ${savedDocuments.length + 1}`): 
     canvasScale: 1,
     canvasPanX: 0,
     canvasPanY: 0,
+    canvasBackground: DEFAULT_CANVAS_BACKGROUND,
     nextComponentIndex: 1,
     nextFrameIndex: 1,
     nextPageIndex: 2,
@@ -1717,8 +2149,24 @@ function normalizeSavedDocument(value: unknown, index: number): HmiSavedDocument
       return {
         id: typeof pageCandidate.id === 'string' && pageCandidate.id ? pageCandidate.id : crypto.randomUUID(),
         name: typeof pageCandidate.name === 'string' && pageCandidate.name ? pageCandidate.name : `Page ${pageIndex + 1}`,
-        frames: Array.isArray(pageCandidate.frames) ? pageCandidate.frames : [],
-        components: Array.isArray(pageCandidate.components) ? pageCandidate.components : [],
+        frames: Array.isArray(pageCandidate.frames)
+          ? pageCandidate.frames.map((frame) => ({
+              ...frame,
+              fill: normalizeFrameFill((frame as Partial<HmiFrameInstance>).fill),
+            }))
+          : [],
+        components: Array.isArray(pageCandidate.components)
+          ? pageCandidate.components.map((component) => {
+              const instance = component as HmiComponentInstance
+              if (instance.type === 'segmentedControl' && Array.isArray(instance.options)) {
+                normalizeSegmentedInteractions(instance)
+              }
+              if (instance.type === 'text') {
+                normalizeTextComponent(instance)
+              }
+              return instance
+            })
+          : [],
       } satisfies HmiPageInstance
     })
     .filter((page): page is HmiPageInstance => !!page)
@@ -1741,6 +2189,7 @@ function normalizeSavedDocument(value: unknown, index: number): HmiSavedDocument
     canvasScale: Math.min(Math.max(Number(candidate.canvasScale) || 1, 0.25), 3),
     canvasPanX: Number(candidate.canvasPanX) || 0,
     canvasPanY: Number(candidate.canvasPanY) || 0,
+    canvasBackground: normalizeCanvasBackground(candidate.canvasBackground),
     nextComponentIndex: Math.max(Number(candidate.nextComponentIndex) || 1, 1),
     nextFrameIndex: Math.max(Number(candidate.nextFrameIndex) || 1, 1),
     nextPageIndex: Math.max(Number(candidate.nextPageIndex) || documentPages.length + 1, documentPages.length + 1),
@@ -1806,6 +2255,7 @@ function currentDocumentSnapshot(document: HmiSavedDocument): HmiSavedDocument {
     canvasScale,
     canvasPanX,
     canvasPanY,
+    canvasBackground,
     nextComponentIndex,
     nextFrameIndex,
     nextPageIndex,
@@ -2068,6 +2518,7 @@ function applyDocumentState(document: HmiSavedDocument) {
   canvasScale = Math.min(Math.max(Number(document.canvasScale) || 1, 0.25), 3)
   canvasPanX = Number(document.canvasPanX) || 0
   canvasPanY = Number(document.canvasPanY) || 0
+  canvasBackground = normalizeCanvasBackground(document.canvasBackground)
   nextComponentIndex = Math.max(Number(document.nextComponentIndex) || 1, 1)
   nextFrameIndex = Math.max(Number(document.nextFrameIndex) || 1, 1)
   nextPageIndex = Math.max(Number(document.nextPageIndex) || pages.length + 1, pages.length + 1)
@@ -2095,6 +2546,7 @@ function applyRemoteDocumentSnapshot(value: unknown) {
   try {
     upsertSavedDocument(normalizedDocument)
     applyDocumentState(normalizedDocument)
+    updateCanvasAppearance()
     updateCanvasTransform()
     renderAll()
   } finally {
@@ -2367,12 +2819,12 @@ function renderLoginScreen(message = '') {
           </label>
           <label class="field">
             <span class="field-label">密码</span>
-            <input class="field-input" id="loginPassword" type="password" value="admin123" autocomplete="current-password" />
+            <input class="field-input" id="loginPassword" type="password" autocomplete="current-password" />
           </label>
           <div class="login-error${message ? ' is-visible' : ''}" id="loginError">${escapeHtml(message)}</div>
           <button class="primary-button" id="loginButton" type="button">登录团队工作台</button>
           <button class="secondary-button" id="openLocalWorkspaceButton" type="button">继续使用本地工作台</button>
-          <p class="hint">测试账号：admin/admin123，designer1/123456，designer2/123456，outsourcing1/123456。</p>
+          <p class="hint">测试账号请向团队管理员获取。</p>
         </div>
       </section>
     </main>
@@ -2426,7 +2878,7 @@ function documentThumb(document: HmiSavedDocument) {
       return `
         <div
           class="document-thumb-frame"
-          style="left: ${left}px; top: ${top}px; width: ${Math.max(frame.width * scale, 12)}px; height: ${Math.max(frame.height * scale, 10)}px; background: ${escapeHtml(frame.fill)};"
+          style="left: ${left}px; top: ${top}px; width: ${Math.max(frame.width * scale, 12)}px; height: ${Math.max(frame.height * scale, 10)}px; background: ${escapeHtml(normalizeFrameFill(frame.fill))};"
         ></div>
       `
     })
@@ -2705,6 +3157,7 @@ async function openDocument(documentId: string) {
   mountBlockSuiteEditor()
   bindGlobalControls()
   renderComponentLibrary()
+  updateCanvasAppearance()
   updateCanvasScale(canvasScale)
   renderAll()
   connectCollaboration(document.id)
@@ -2887,23 +3340,34 @@ function iconSvg(index: number) {
   `
 }
 
-function renderSegmentedControl(instance: Pick<HmiSegmentedComponentInstance, 'options' | 'selectedIndex'>) {
+function renderSegmentedControl(
+  instance: Pick<HmiSegmentedComponentInstance, 'options' | 'selectedIndex'> & {
+    optionInteractions?: HmiSegmentedOptionInteraction[]
+  }
+) {
   const options = instance.options.slice(0, 8)
   const selectedIndex = Math.min(Math.max(instance.selectedIndex, 0), options.length - 1)
+  const interactions = Array.isArray(instance.optionInteractions) ? instance.optionInteractions : []
 
   return `
     <div class="hmi-segmented-root">
       <div class="hmi-segmented-control" data-selected-index="${selectedIndex}">
         <div class="hmi-slider-bg"></div>
         ${options
-          .map(
-            (option, index) => `
-              <div class="hmi-segment-item${index === selectedIndex ? ' active' : ''}" data-index="${index}">
+          .map((option, index) => {
+            const interaction = normalizePrototypeInteraction(interactions[index])
+            let interactionAttrs = ''
+            if (isValidPrototypeInteraction(interaction) && interaction) {
+              interactionAttrs = ` data-prototype-trigger="${interaction.trigger}" data-jump-page-id="${escapeHtml(interaction.pageId)}" data-jump-frame-id="${escapeHtml(interaction.frameId)}"`
+            }
+
+            return `
+              <div class="hmi-segment-item${index === selectedIndex ? ' active' : ''}" data-index="${index}"${interactionAttrs}>
                 <div class="hmi-icon-wrapper">${iconSvg(index)}</div>
                 <div class="hmi-item-text">${escapeHtml(option)}</div>
               </div>
             `
-          )
+          })
           .join('')}
       </div>
     </div>
@@ -3033,7 +3497,26 @@ function measureHtmlComponent(html: string, fallbackWidth: number, fallbackHeigh
 
 function renderComponentContent(instance: HmiComponentInstance) {
   if (instance.type === 'segmentedControl') return renderSegmentedControl(instance)
+  if (instance.type === 'text') return renderTextComponent(instance)
   return renderHtmlComponent(instance.html)
+}
+
+function renderTextComponent(instance: HmiTextComponentInstance) {
+  const fontFamily = escapeHtml(instance.fontFamily || DEFAULT_TEXT_FONT_FAMILY)
+  const color = escapeHtml(instance.color || DEFAULT_TEXT_COLOR)
+  const isEditing = editingTextComponentId === instance.id
+  return `
+    <div
+      class="hmi-text-root ${textResizeModeClass(instance.textResizeMode)}"
+      style="font-family: '${fontFamily}', 'PingFang SC', sans-serif; font-size: ${instance.fontSize}px; font-weight: ${instance.fontWeight}; color: ${color}; text-align: ${instance.textAlign}; line-height: ${instance.lineHeight}; letter-spacing: ${instance.letterSpacing}px;"
+    >
+      <div
+        class="hmi-text-content"
+        data-placeholder="输入文本"
+        ${isEditing ? 'contenteditable="true" spellcheck="false"' : ''}
+      >${escapeHtml(instance.text || '')}</div>
+    </div>
+  `
 }
 
 function syncSegmentedSlider(root: ParentNode) {
@@ -3119,6 +3602,7 @@ function switchPage(pageId: string) {
   const page = pages.find((item) => item.id === pageId)
   if (!page) return
 
+  closePageContextMenu()
   activePageId = page.id
   frameInstances = page.frames
   componentInstances = page.components
@@ -3132,6 +3616,7 @@ function addPage() {
     return
   }
 
+  closePageContextMenu()
   const page: HmiPageInstance = {
     id: crypto.randomUUID(),
     name: `Page ${nextPageIndex++}`,
@@ -3182,6 +3667,10 @@ function frameAtComponentCenter(component: HmiComponentInstance) {
       .reverse()
       .find((frame) => frameContainsPoint(frame, center.x, center.y)) ?? null
   )
+}
+
+function frameAtCanvasPoint(x: number, y: number) {
+  return [...frameInstances].reverse().find((frame) => frameContainsPoint(frame, x, y)) ?? null
 }
 
 function syncComponentFrameMembership(component: HmiComponentInstance) {
@@ -3518,6 +4007,10 @@ function updateCanvasScale(nextScale: number) {
   updateCanvasTransform()
 }
 
+function updateCanvasAppearance() {
+  document.documentElement.style.setProperty('--canvas-bg', normalizeCanvasBackground(canvasBackground))
+}
+
 function zoomCanvasAt(nextScale: number, clientX?: number, clientY?: number) {
   const oldScale = canvasScale
   const next = Math.min(Math.max(nextScale, 0.25), 3)
@@ -3554,11 +4047,15 @@ function renderComponentLayer() {
   const layer = document.getElementById('hmiObjectLayer')
   if (!layer) return
 
+  componentInstances.forEach((instance) => {
+    if (instance.type === 'text') applyTextAutoSize(instance)
+  })
+
   layer.innerHTML = componentInstances
     .map(
       (instance) => `
         <div
-          class="hmi-component-frame${isSelected('component', instance.id) ? ' is-selected' : ''}"
+          class="hmi-component-frame${isSelected('component', instance.id) ? ' is-selected' : ''}${editingTextComponentId === instance.id ? ' is-text-editing' : ''}"
           data-id="${instance.id}"
           style="left: ${instance.x}px; top: ${instance.y}px; width: ${instance.width}px; height: ${instance.height}px; ${componentClipStyle(instance)}"
         >
@@ -3590,7 +4087,7 @@ function renderFrameLayer() {
         <div
           class="hmi-frame${isSelected('frame', frame.id) ? ' is-selected' : ''}${activeDropFrameId === frame.id ? ' is-drop-target' : ''}"
           data-frame-id="${frame.id}"
-          style="left: ${frame.x}px; top: ${frame.y}px; width: ${frame.width}px; height: ${frame.height}px; background: ${frame.fill};"
+          style="left: ${frame.x}px; top: ${frame.y}px; width: ${frame.width}px; height: ${frame.height}px; background: ${escapeHtml(normalizeFrameFill(frame.fill))};"
         >
           <div class="hmi-frame-label">${escapeHtml(frame.name)}</div>
           <div class="resize-edge" data-edge="top"></div>
@@ -3628,6 +4125,20 @@ function updateRenderedObjects(objects: HmiCanvasObject[]) {
   objects.forEach(updateRenderedObjectNode)
 }
 
+function cancelLayerClick() {
+  if (layerClickTimer === null) return
+  window.clearTimeout(layerClickTimer)
+  layerClickTimer = null
+}
+
+function scheduleLayerClick(action: () => void) {
+  cancelLayerClick()
+  layerClickTimer = window.setTimeout(() => {
+    layerClickTimer = null
+    action()
+  }, 180)
+}
+
 function renderLayerPanel() {
   const itemCount = document.getElementById('itemCount')
   const layerRows = document.getElementById('layerRows')
@@ -3641,16 +4152,36 @@ function renderLayerPanel() {
   pageRows.innerHTML = pages
     .map(
       (page) => `
-        <button class="page-item${page.id === activePageId ? ' is-active' : ''}" type="button" data-page-id="${page.id}">
-          <span class="page-caret">▾</span>
+        <div class="page-item${page.id === activePageId ? ' is-active' : ''}" role="button" tabindex="0" data-page-id="${page.id}">
           <span class="page-name">${escapeHtml(page.name)}</span>
-        </button>
+        </div>
       `
     )
     .join('')
 
   pageRows.querySelectorAll<HTMLElement>('[data-page-id]').forEach((row) => {
-    row.addEventListener('click', () => switchPage(row.dataset.pageId ?? ''))
+    row.addEventListener('pointerdown', (event) => {
+      if (event.button !== 2) return
+      cancelLayerClick()
+    })
+    row.addEventListener('click', (event) => {
+      if (event instanceof MouseEvent && event.button !== 0) return
+      if (event.detail > 1) return
+      scheduleLayerClick(() => switchPage(row.dataset.pageId ?? ''))
+    })
+    row.addEventListener('dblclick', (event) => {
+      cancelLayerClick()
+      beginRenamePage(event, row)
+    })
+    row.addEventListener('contextmenu', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelLayerClick()
+      openPageContextMenu(row.dataset.pageId ?? '', event.clientX, event.clientY)
+    })
+    row.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') switchPage(row.dataset.pageId ?? '')
+    })
   })
 
   const totalItems = frameInstances.length + componentInstances.length
@@ -3667,19 +4198,19 @@ function renderLayerPanel() {
         .filter((component) => component.frameId === frame.id)
         .map(
           (component) => `
-            <button class="layer-item is-child${isSelected('component', component.id) ? ' is-active' : ''}" type="button" data-layer-kind="component" data-layer-id="${component.id}">
+            <div class="layer-item is-child${isSelected('component', component.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="component" data-layer-id="${component.id}">
               <span class="layer-icon">◇</span>
               <span class="layer-name">${escapeHtml(component.name)}</span>
-            </button>
+            </div>
           `
         )
         .join('')
 
       return `
-        <button class="layer-item${isSelected('frame', frame.id) ? ' is-active' : ''}" type="button" data-layer-kind="frame" data-layer-id="${frame.id}">
+        <div class="layer-item${isSelected('frame', frame.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="frame" data-layer-id="${frame.id}">
           <span class="layer-icon">▣</span>
           <span class="layer-name">${escapeHtml(frame.name)}</span>
-        </button>
+        </div>
         ${childRows}
       `
     })
@@ -3689,10 +4220,10 @@ function renderLayerPanel() {
     .filter((instance) => !instance.frameId)
     .map(
       (instance) => `
-        <button class="layer-item${isSelected('component', instance.id) ? ' is-active' : ''}" type="button" data-layer-kind="component" data-layer-id="${instance.id}">
+        <div class="layer-item${isSelected('component', instance.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="component" data-layer-id="${instance.id}">
           <span class="layer-icon">◇</span>
           <span class="layer-name">${escapeHtml(instance.name)}</span>
-        </button>
+        </div>
       `
     )
     .join('')
@@ -3700,11 +4231,163 @@ function renderLayerPanel() {
   layerRows.innerHTML = `${frameRows}${componentRows}`
 
   layerRows.querySelectorAll<HTMLElement>('[data-layer-id]').forEach((row) => {
-    row.addEventListener('click', () => {
+    row.addEventListener('click', (event) => {
+      if (event.detail > 1) return
+      const kind = row.dataset.layerKind === 'frame' ? 'frame' : 'component'
+      scheduleLayerClick(() => {
+        selectOnly(kind, row.dataset.layerId ?? '')
+        renderAll()
+      })
+    })
+    row.addEventListener('dblclick', (event) => {
+      cancelLayerClick()
+      beginRenameLayer(event, row)
+    })
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return
       const kind = row.dataset.layerKind === 'frame' ? 'frame' : 'component'
       selectOnly(kind, row.dataset.layerId ?? '')
       renderAll()
     })
+  })
+}
+
+function mountRenameInput(row: HTMLElement, nameNode: HTMLElement, initialName: string, onCommit: (name: string) => void) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const input = document.createElement('input')
+  input.className = 'layer-rename-input'
+  input.value = initialName
+  input.setAttribute('aria-label', '修改名称')
+
+  let finished = false
+  const finish = (commit: boolean) => {
+    if (finished) return
+    finished = true
+
+    const nextName = input.value.trim()
+    if (commit && nextName) onCommit(nextName)
+    renderAll()
+  }
+
+  input.addEventListener('click', (event) => event.stopPropagation())
+  input.addEventListener('dblclick', (event) => event.stopPropagation())
+  input.addEventListener('pointerdown', (event) => event.stopPropagation())
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      finish(true)
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      finish(false)
+    }
+  })
+  input.addEventListener('blur', () => finish(true))
+
+  nameNode.replaceWith(input)
+  row.classList.add('is-renaming')
+  input.focus()
+  input.select()
+}
+
+function beginRenamePage(event: Event, row: HTMLElement) {
+  event.preventDefault()
+  event.stopPropagation()
+
+  const page = pages.find((item) => item.id === row.dataset.pageId)
+  const nameNode = row.querySelector<HTMLElement>('.page-name')
+  if (!page || !nameNode) return
+
+  mountRenameInput(row, nameNode, page.name, (name) => {
+    page.name = name
+  })
+}
+
+function closePageContextMenu() {
+  pageContextMenuPageId = null
+  document.getElementById('pageContextMenu')?.remove()
+}
+
+function openPageContextMenu(pageId: string, clientX: number, clientY: number) {
+  const page = pages.find((item) => item.id === pageId)
+  if (!page) return
+
+  closePageContextMenu()
+  pageContextMenuPageId = pageId
+
+  const menu = document.createElement('div')
+  menu.className = 'page-context-menu'
+  menu.id = 'pageContextMenu'
+  menu.style.left = `${Math.max(8, Math.min(clientX, window.innerWidth - 168))}px`
+  menu.style.top = `${Math.max(8, Math.min(clientY, window.innerHeight - 52))}px`
+  menu.innerHTML = `
+    <button type="button" data-delete-page="${escapeHtml(pageId)}"${pages.length <= 1 ? ' disabled' : ''}>删除 Page</button>
+  `
+
+  menu.addEventListener('pointerdown', (event) => event.stopPropagation())
+  menu.querySelector<HTMLButtonElement>('[data-delete-page]')?.addEventListener('click', () => {
+    if (pageContextMenuPageId !== pageId) {
+      closePageContextMenu()
+      return
+    }
+
+    deletePage(pageId)
+  })
+  document.body.append(menu)
+}
+
+function deletePage(pageId: string) {
+  if (!canEditDocument()) {
+    closePageContextMenu()
+    showReadOnlyNotice()
+    return
+  }
+
+  if (pages.length <= 1) {
+    closePageContextMenu()
+    window.alert('至少需要保留一个 Page。')
+    return
+  }
+
+  const pageIndex = pages.findIndex((page) => page.id === pageId)
+  if (pageIndex < 0) {
+    closePageContextMenu()
+    return
+  }
+
+  const wasActivePage = activePageId === pageId
+  cleanPagePrototypeInteractions(pageId)
+  pages.splice(pageIndex, 1)
+  closePageContextMenu()
+
+  if (wasActivePage) {
+    const nextPage = pages[Math.min(pageIndex, pages.length - 1)]
+    switchPage(nextPage.id)
+    return
+  }
+
+  renderAll()
+}
+
+function beginRenameLayer(event: Event, row: HTMLElement) {
+  event.preventDefault()
+  event.stopPropagation()
+
+  const kind = row.dataset.layerKind === 'frame' ? 'frame' : 'component'
+  const id = row.dataset.layerId ?? ''
+  const target =
+    kind === 'frame'
+      ? frameInstances.find((frame) => frame.id === id)
+      : componentInstances.find((component) => component.id === id)
+  const nameNode = row.querySelector<HTMLElement>('.layer-name')
+  if (!target || !nameNode) return
+
+  mountRenameInput(row, nameNode, target.name, (name) => {
+    target.name = name
   })
 }
 
@@ -3739,6 +4422,12 @@ function deleteSelectedTargets() {
 
   clearSelection()
   renderAll()
+}
+
+function componentFallbackName(instance: HmiComponentInstance) {
+  if (instance.type === 'segmentedControl') return '未命名分段选择器'
+  if (instance.type === 'text') return '未命名文本'
+  return '未命名 HTML 组件'
 }
 
 function renderInspector() {
@@ -3778,29 +4467,22 @@ function renderInspector() {
   if (!frame && !instance) {
     inspector.innerHTML = `
       ${readOnlyBanner}
-      <div class="property-empty">请选择一个元素，然后在右侧属性区编辑它。</div>
       <section class="section-card">
         <div class="section-head">
           <div class="section-title">Canvas</div>
         </div>
         <div class="stack">
-          <button class="primary-button" id="createFrameFromEmpty" type="button">新建 Frame</button>
-          <button class="secondary-button" id="insertComponentFromEmpty" type="button">插入分段选择器</button>
-          <button class="secondary-button" id="fitAllObjects" type="button">适配所有内容</button>
-          <button class="secondary-button" id="openPreviewFromEmpty" type="button">打开预览窗口</button>
+          <label class="field">
+            <span class="field-label">背景色</span>
+            <input class="field-input" id="canvasBackground" value="${escapeHtml(canvasBackground)}" />
+          </label>
         </div>
-      </section>
-      <section class="section-card">
-        <div class="section-head">
-          <div class="section-title">View</div>
-        </div>
-        <p class="hint">拖动画布空白区域可平移视图；触控板捏合或按住 Ctrl/⌘ 滚轮可缩放。</p>
       </section>
     `
-    document.getElementById('createFrameFromEmpty')?.addEventListener('click', addFrame)
-    document.getElementById('insertComponentFromEmpty')?.addEventListener('click', addSegmentedControl)
-    document.getElementById('fitAllObjects')?.addEventListener('click', () => fitViewToObjects(allCanvasObjects()))
-    document.getElementById('openPreviewFromEmpty')?.addEventListener('click', openPreviewWindow)
+    bindInspectorField('canvasBackground', (value) => {
+      canvasBackground = normalizeCanvasBackground(value)
+      updateCanvasAppearance()
+    })
     return
   }
 
@@ -3838,7 +4520,7 @@ function renderInspector() {
           </div>
           <label class="field">
             <span class="field-label">背景色</span>
-            <input class="field-input" id="frameFill" value="${escapeHtml(frame.fill)}" />
+            <input class="field-input" id="frameFill" value="${escapeHtml(normalizeFrameFill(frame.fill))}" />
           </label>
         </div>
       </section>
@@ -3872,7 +4554,7 @@ function renderInspector() {
       frame.height = Math.max(Number(value) || 160, 160)
     })
     bindInspectorField('frameFill', (value) => {
-      frame.fill = value || '#111821'
+      frame.fill = normalizeFrameFill(value)
     })
 
     document.getElementById('fitFrame')?.addEventListener('click', fitViewToSelectionOrAll)
@@ -3931,34 +4613,109 @@ function renderInspector() {
   const xValue = parentFrame ? instance.x - parentFrame.x : instance.x
   const yValue = parentFrame ? instance.y - parentFrame.y : instance.y
   const positionScope = parentFrame ? `相对 ${parentFrame.name}` : '画布坐标'
-  const componentSettings =
-    instance.type === 'segmentedControl'
-      ? `
+  let componentSettings = ''
+
+  if (instance.type === 'segmentedControl') {
+    const interactions = normalizeSegmentedInteractions(instance)
+    componentSettings = `
+      <label class="field">
+        <span class="field-label">当前选中项</span>
+        <select class="field-select" id="propSelectedIndex">
+          ${instance.options
+            .map(
+              (option, index) => `
+                <option value="${index}"${index === instance.selectedIndex ? ' selected' : ''}>${index + 1} · ${escapeHtml(option)}</option>
+              `
+            )
+            .join('')}
+        </select>
+      </label>
+      <div class="field">
+        <span class="field-label">选项文字</span>
+        <div class="option-editor-list">
+          ${instance.options
+            .slice(0, 8)
+            .map((option, index) => {
+              const hasInteraction = isValidPrototypeInteraction(interactions[index])
+              return `
+                <div class="option-editor-row">
+                  <label class="field">
+                    <span class="field-label">选项 ${index + 1}</span>
+                    <input class="field-input" data-segment-option-index="${index}" value="${escapeHtml(option)}" />
+                  </label>
+                  <button class="option-interaction-button${hasInteraction ? ' has-interaction' : ''}" data-option-interaction-index="${index}" type="button" aria-label="设置选项 ${index + 1} 交互">+</button>
+                </div>
+              `
+            })
+            .join('')}
+        </div>
+      </div>
+      <p class="hint">点击每个选项右侧的 +，可设置预览模式下的点击跳转。</p>
+    `
+  } else if (instance.type === 'text') {
+    componentSettings = `
+      <label class="field">
+        <span class="field-label">文本内容</span>
+        <textarea class="field-textarea" id="propText">${escapeHtml(instance.text)}</textarea>
+      </label>
+      <label class="field">
+        <span class="field-label">字体</span>
+        <input class="field-input" id="propFontFamily" value="${escapeHtml(instance.fontFamily)}" />
+      </label>
+      <label class="field">
+        <span class="field-label">文本框尺寸</span>
+        <select class="field-select" id="propTextResizeMode">
+          <option value="autoWidth"${instance.textResizeMode === 'autoWidth' ? ' selected' : ''}>自动宽度</option>
+          <option value="autoHeight"${instance.textResizeMode === 'autoHeight' ? ' selected' : ''}>自动高度</option>
+          <option value="fixed"${instance.textResizeMode === 'fixed' ? ' selected' : ''}>固定宽高</option>
+        </select>
+      </label>
+      <div class="field-row">
         <label class="field">
-          <span class="field-label">当前选中项</span>
-          <select class="field-select" id="propSelectedIndex">
-            ${instance.options
-              .map(
-                (option, index) => `
-                  <option value="${index}"${index === instance.selectedIndex ? ' selected' : ''}>${index + 1} · ${escapeHtml(option)}</option>
-                `
-              )
+          <span class="field-label">字号</span>
+          <input class="field-input" id="propFontSize" type="number" min="8" max="160" value="${Math.round(instance.fontSize)}" />
+        </label>
+        <label class="field">
+          <span class="field-label">字重</span>
+          <select class="field-select" id="propFontWeight">
+            ${[400, 500, 600, 700]
+              .map((weight) => `<option value="${weight}"${weight === instance.fontWeight ? ' selected' : ''}>${weight}</option>`)
               .join('')}
           </select>
         </label>
+      </div>
+      <label class="field">
+        <span class="field-label">颜色</span>
+        <input class="field-input" id="propTextColor" value="${escapeHtml(instance.color)}" />
+      </label>
+      <label class="field">
+        <span class="field-label">对齐</span>
+        <select class="field-select" id="propTextAlign">
+          <option value="left"${instance.textAlign === 'left' ? ' selected' : ''}>左对齐</option>
+          <option value="center"${instance.textAlign === 'center' ? ' selected' : ''}>居中</option>
+          <option value="right"${instance.textAlign === 'right' ? ' selected' : ''}>右对齐</option>
+        </select>
+      </label>
+      <div class="field-row">
         <label class="field">
-          <span class="field-label">选项文字，每行一个</span>
-          <textarea class="field-textarea" id="propOptions">${escapeHtml(instance.options.join('\n'))}</textarea>
+          <span class="field-label">行高</span>
+          <input class="field-input" id="propLineHeight" type="number" min="0.8" max="3" step="0.05" value="${instance.lineHeight}" />
         </label>
-        <p class="hint">最多 8 项。长文字会按照控件自身宽度自动省略。</p>
-      `
-      : `
         <label class="field">
-          <span class="field-label">HTML 源码</span>
-          <textarea class="field-textarea html-paste-box" id="propHtml">${escapeHtml(instance.html)}</textarea>
+          <span class="field-label">字距</span>
+          <input class="field-input" id="propLetterSpacing" type="number" min="-20" max="80" step="0.5" value="${instance.letterSpacing}" />
         </label>
-        <p class="hint">这里编辑的是当前画布实例。组件库中的原始组件不会被覆盖。</p>
-      `
+      </div>
+    `
+  } else {
+    componentSettings = `
+      <label class="field">
+        <span class="field-label">HTML 源码</span>
+        <textarea class="field-textarea html-paste-box" id="propHtml">${escapeHtml(instance.html)}</textarea>
+      </label>
+      <p class="hint">这里编辑的是当前画布实例。组件库中的原始组件不会被覆盖。</p>
+    `
+  }
 
   inspector.innerHTML = `
     ${readOnlyBanner}
@@ -4010,7 +4767,7 @@ function renderInspector() {
   `
 
   bindInspectorField('propName', (value) => {
-    instance.name = value || (instance.type === 'segmentedControl' ? '未命名分段选择器' : '未命名 HTML 组件')
+    instance.name = value || componentFallbackName(instance)
   })
   bindInspectorField('propX', (value) => {
     instance.x = parentFrame ? parentFrame.x + (Number(value) || 0) : Number(value) || 0
@@ -4020,23 +4777,79 @@ function renderInspector() {
   })
   bindInspectorField('propWidth', (value) => {
     instance.width = Math.max(Number(value) || 120, 120)
+    if (instance.type === 'text') {
+      if (instance.textResizeMode === 'autoWidth') instance.textResizeMode = 'fixed'
+      applyTextAutoSize(instance)
+    }
   })
   bindInspectorField('propHeight', (value) => {
     instance.height = Math.max(Number(value) || 44, 44)
+    if (instance.type === 'text' && instance.textResizeMode !== 'fixed') {
+      instance.textResizeMode = 'fixed'
+    }
   })
   if (instance.type === 'segmentedControl') {
     bindInspectorField('propSelectedIndex', (value) => {
       instance.selectedIndex = Math.min(Math.max(Number(value) || 0, 0), instance.options.length - 1)
     })
-    bindInspectorField('propOptions', (value) => {
-      const options = value
-        .split('\n')
-        .map((option) => option.trim())
-        .filter(Boolean)
-        .slice(0, 8)
+    normalizeSegmentedInteractions(instance)
+    document.querySelectorAll<HTMLInputElement>('[data-segment-option-index]').forEach((input) => {
+      input.addEventListener('input', () => {
+        if (!canEditDocument()) return
 
-      instance.options = options.length > 0 ? options : ['选项1']
-      instance.selectedIndex = Math.min(instance.selectedIndex, instance.options.length - 1)
+        const index = Number(input.dataset.segmentOptionIndex)
+        if (!Number.isInteger(index) || index < 0 || index >= instance.options.length) return
+
+        instance.options[index] = input.value.trim() || `选项 ${index + 1}`
+        instance.selectedIndex = Math.min(instance.selectedIndex, instance.options.length - 1)
+        syncComponentFrameMembership(instance)
+        renderFrameLayer()
+        renderComponentLayer()
+        renderLayerPanel()
+        saveActiveDocument()
+      })
+    })
+    document.querySelectorAll<HTMLButtonElement>('[data-option-interaction-index]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const index = Number(button.dataset.optionInteractionIndex)
+        if (!Number.isInteger(index)) return
+        openPrototypeInteractionDialog(instance.id, index)
+      })
+    })
+  } else if (instance.type === 'text') {
+    bindInspectorField('propText', (value) => {
+      instance.text = value || '文本'
+      applyTextAutoSize(instance)
+    })
+    bindInspectorField('propFontFamily', (value) => {
+      instance.fontFamily = value.trim() || DEFAULT_TEXT_FONT_FAMILY
+      applyTextAutoSize(instance)
+    })
+    bindInspectorField('propTextResizeMode', (value) => {
+      instance.textResizeMode = normalizeTextResizeMode(value)
+      applyTextAutoSize(instance)
+    })
+    bindInspectorField('propFontSize', (value) => {
+      instance.fontSize = Math.min(Math.max(Number(value) || 24, 8), 160)
+      applyTextAutoSize(instance)
+    })
+    bindInspectorField('propFontWeight', (value) => {
+      instance.fontWeight = Math.min(Math.max(Number(value) || 400, 100), 900)
+      applyTextAutoSize(instance)
+    })
+    bindInspectorField('propTextColor', (value) => {
+      instance.color = value.trim() || DEFAULT_TEXT_COLOR
+    })
+    bindInspectorField('propTextAlign', (value) => {
+      instance.textAlign = normalizeTextAlign(value)
+    })
+    bindInspectorField('propLineHeight', (value) => {
+      instance.lineHeight = Math.min(Math.max(Number(value) || 1.35, 0.8), 3)
+      applyTextAutoSize(instance)
+    })
+    bindInspectorField('propLetterSpacing', (value) => {
+      instance.letterSpacing = Math.min(Math.max(Number(value) || 0, -20), 80)
+      applyTextAutoSize(instance)
     })
   } else {
     bindInspectorField('propHtml', (value) => {
@@ -4091,6 +4904,7 @@ function bindInspectorField(id: string, apply: (value: string) => void) {
 }
 
 function renderAll() {
+  closePageContextMenu()
   renderFrameLayer()
   renderComponentLayer()
   renderLayerPanel()
@@ -4118,6 +4932,9 @@ function applyReadOnlyControls() {
     '#duplicateComponent',
     '#deleteComponent',
     '#addHtmlComponentButton',
+    '#savePrototypeInteractionButton',
+    '#clearPrototypeInteractionButton',
+    '[data-option-interaction-index]',
   ]
 
   document.querySelectorAll<HTMLButtonElement>(mutationSelectors.join(',')).forEach((button) => {
@@ -4176,51 +4993,120 @@ function fitViewToSelectionOrAll() {
   fitViewToObjects(selectedObjects.length > 0 ? selectedObjects : allCanvasObjects())
 }
 
+function libraryPreviewScale(width: number, height: number) {
+  return Math.min(1, 204 / Math.max(width, 1), 48 / Math.max(height, 1))
+}
+
+function renderBuiltinPreview(definition: BuiltinComponentDefinition) {
+  if (definition.kind === 'segmentedControl') {
+    return renderSegmentedControl({
+      selectedIndex: definition.previewSelectedIndex ?? definition.defaultSelectedIndex ?? 0,
+      options: definition.previewOptions ?? definition.defaultOptions ?? ['车身', '门窗', '能源'],
+    })
+  }
+
+  return renderHtmlComponent(definition.html)
+}
+
+function renderLibraryPreview(width: number, height: number, content: string) {
+  return `
+    <div class="library-component-preview" style="width: ${width}px; height: ${height}px; transform: scale(${libraryPreviewScale(width, height)});">
+      ${content}
+    </div>
+  `
+}
+
+function renderBuiltinComponentCard(definition: BuiltinComponentDefinition) {
+  return `
+    <div class="library-card">
+      <div class="library-head">
+        <div>
+          <div class="library-name">${escapeHtml(definition.name)}</div>
+          <div class="library-meta">${escapeHtml(definition.category)} · ${definition.width} × ${definition.height}</div>
+        </div>
+        <span class="status-dot">${escapeHtml(definition.badge ?? '内置')}</span>
+      </div>
+      <div class="library-preview" data-builtin-preview="${escapeHtml(definition.id)}">
+        ${renderLibraryPreview(definition.width, definition.height, renderBuiltinPreview(definition))}
+      </div>
+      <button class="primary-button" data-insert-builtin-component="${escapeHtml(definition.id)}" type="button">插入组件</button>
+    </div>
+  `
+}
+
+function renderCustomHtmlComponentCard(definition: HtmlComponentDefinition) {
+  return `
+    <div class="library-card">
+      <div class="library-head">
+        <div>
+          <div class="library-name">${escapeHtml(definition.name)}</div>
+          <div class="library-meta">HTML · ${definition.width} × ${definition.height}</div>
+        </div>
+        <span class="status-dot">${collaborationSession ? '团队' : '我的'}</span>
+      </div>
+      <div class="library-preview">
+        ${renderLibraryPreview(definition.width, definition.height, renderHtmlComponent(definition.html))}
+      </div>
+      <div class="library-card-actions">
+        <button class="primary-button" data-insert-html-component="${escapeHtml(definition.id)}" type="button">插入组件</button>
+        <button class="icon-button" data-delete-html-component="${escapeHtml(definition.id)}" type="button" aria-label="删除组件">×</button>
+      </div>
+    </div>
+  `
+}
+
 function renderComponentLibrary() {
   const list = document.getElementById('componentLibraryList')
   if (!list) return
 
-  const customCards = htmlComponentDefinitions
-    .map(
-      (definition) => `
-        <div class="library-card">
-          <div class="library-head">
-            <div class="library-name">${escapeHtml(definition.name)}</div>
-            <span class="status-dot">${collaborationSession ? '团队' : '我的'}</span>
-          </div>
-          <div class="library-preview">
-            <div class="html-component-preview" style="width: ${definition.width}px; height: ${definition.height}px; transform: scale(${Math.min(1, 204 / definition.width, 48 / definition.height)});">
-              ${renderHtmlComponent(definition.html)}
-            </div>
-          </div>
-          <div class="library-card-actions">
-            <button class="primary-button" data-insert-html-component="${definition.id}" type="button">插入组件</button>
-            <button class="icon-button" data-delete-html-component="${definition.id}" type="button" aria-label="删除组件">×</button>
-          </div>
-        </div>
-      `
-    )
-    .join('')
-
-  list.innerHTML = `
-    <div class="library-section-title">内置组件</div>
-    <div class="library-card">
-      <div class="library-head">
-        <div class="library-name">分段选择器</div>
-        <span class="status-dot">内置</span>
-      </div>
-      <div class="library-preview" id="libraryPreview"></div>
-      <button class="primary-button" id="insertSegmentedControl" type="button">插入组件</button>
-    </div>
-    <div class="library-section-title">我的组件</div>
-    ${
-      customCards ||
-      `<div class="library-empty">还没有${collaborationSession ? '团队' : '自定义'} HTML 组件。点击组件库右上角 +，粘贴完整控件代码后即可复用。</div>`
+  document.querySelectorAll<HTMLButtonElement>('[data-library-tab]').forEach((button) => {
+    const tab = button.dataset.libraryTab as LibraryTab | undefined
+    const isActive = tab === activeLibraryTab
+    button.classList.toggle('is-active', isActive)
+    button.setAttribute('aria-selected', String(isActive))
+    button.onclick = () => {
+      if (!tab || tab === activeLibraryTab) return
+      activeLibraryTab = tab
+      renderComponentLibrary()
     }
-  `
+  })
+
+  const builtinCards = builtinComponentDefinitions.map(renderBuiltinComponentCard).join('')
+  const customCards = htmlComponentDefinitions.map(renderCustomHtmlComponentCard).join('')
+
+  if (activeLibraryTab === 'builtins') {
+    list.innerHTML = `
+      <div class="library-section-title">内置组件</div>
+      ${builtinCards}
+    `
+  } else {
+    list.innerHTML = `
+      <div class="library-toolbar" aria-label="我的组件操作">
+        <button class="secondary-button" id="refreshComponentLibraryButton" type="button">刷新</button>
+        <button class="secondary-button" id="importComponentLibraryButton" type="button">导入</button>
+        <button class="secondary-button" id="exportComponentLibraryButton" type="button">导出</button>
+        <button class="secondary-button" id="openHtmlComponentDialog" type="button">新增</button>
+      </div>
+      <div class="library-section-title">我的组件</div>
+      ${
+        customCards ||
+        `<div class="library-empty">还没有${collaborationSession ? '团队' : '自定义'} HTML 组件。点击“新增”，粘贴完整控件代码后即可复用。</div>`
+      }
+    `
+  }
 
   mountLibraryPreview()
-  document.getElementById('insertSegmentedControl')?.addEventListener('click', addSegmentedControl)
+  document
+    .getElementById('refreshComponentLibraryButton')
+    ?.addEventListener('click', () => void refreshTeamComponentLibrary(true))
+  document.getElementById('exportComponentLibraryButton')?.addEventListener('click', exportHtmlComponentLibrary)
+  document.getElementById('importComponentLibraryButton')?.addEventListener('click', () => {
+    document.getElementById('componentLibraryImportInput')?.click()
+  })
+  document.getElementById('openHtmlComponentDialog')?.addEventListener('click', openHtmlComponentDialog)
+  list.querySelectorAll<HTMLElement>('[data-insert-builtin-component]').forEach((button) => {
+    button.addEventListener('click', () => addBuiltinComponentInstance(button.dataset.insertBuiltinComponent ?? ''))
+  })
   list.querySelectorAll<HTMLElement>('[data-insert-html-component]').forEach((button) => {
     button.addEventListener('click', () => addHtmlComponentInstance(button.dataset.insertHtmlComponent ?? ''))
   })
@@ -4320,12 +5206,132 @@ function closeHtmlComponentDialog() {
   dialog?.setAttribute('aria-hidden', 'true')
 }
 
-function addSegmentedControl() {
+function frameOptionsForPage(pageId: string, selectedFrameId?: string) {
+  const page = pages.find((item) => item.id === pageId) ?? pages[0]
+  const frames = page?.frames ?? []
+
+  if (frames.length === 0) {
+    return '<option value="" disabled selected>当前页面没有 Frame</option>'
+  }
+
+  return frames
+    .map(
+      (frame) => `
+        <option value="${escapeHtml(frame.id)}"${frame.id === selectedFrameId ? ' selected' : ''}>${escapeHtml(frame.name)}</option>
+      `
+    )
+    .join('')
+}
+
+function updatePrototypeInteractionFrameOptions(selectedFrameId?: string) {
+  const pageSelect = document.getElementById('prototypeInteractionPage') as HTMLSelectElement | null
+  const frameSelect = document.getElementById('prototypeInteractionFrame') as HTMLSelectElement | null
+  if (!pageSelect || !frameSelect) return
+
+  frameSelect.innerHTML = frameOptionsForPage(pageSelect.value, selectedFrameId)
+}
+
+function openPrototypeInteractionDialog(componentId: string, optionIndex: number) {
   if (!canEditDocument()) {
     showReadOnlyNotice()
     return
   }
 
+  const instance = componentInstances.find(
+    (component): component is HmiSegmentedComponentInstance =>
+      component.id === componentId && component.type === 'segmentedControl'
+  )
+  if (!instance || optionIndex < 0 || optionIndex >= instance.options.length) return
+
+  prototypeInteractionTarget = { componentId, optionIndex }
+  const interactions = normalizeSegmentedInteractions(instance)
+  const currentInteraction = normalizePrototypeInteraction(interactions[optionIndex])
+  const pageSelect = document.getElementById('prototypeInteractionPage') as HTMLSelectElement | null
+  const triggerSelect = document.getElementById('prototypeInteractionTrigger') as HTMLSelectElement | null
+  const title = document.getElementById('prototypeInteractionDialogTitle')
+  const dialog = document.getElementById('prototypeInteractionDialog')
+  const componentPageId =
+    pages.find((page) => page.frames.some((frame) => frame.id === instance.frameId))?.id ?? activePageId
+  const selectedPageId = currentInteraction?.pageId ?? componentPageId
+
+  if (title) title.textContent = `设置“${instance.options[optionIndex]}”交互`
+  if (triggerSelect) triggerSelect.value = 'click'
+  if (pageSelect) {
+    pageSelect.innerHTML = pages
+      .map(
+        (page) => `
+          <option value="${escapeHtml(page.id)}"${page.id === selectedPageId ? ' selected' : ''}>${escapeHtml(page.name)}</option>
+        `
+      )
+      .join('')
+    pageSelect.onchange = () => updatePrototypeInteractionFrameOptions()
+  }
+
+  updatePrototypeInteractionFrameOptions(currentInteraction?.frameId)
+  dialog?.classList.add('is-open')
+  dialog?.setAttribute('aria-hidden', 'false')
+}
+
+function closePrototypeInteractionDialog() {
+  prototypeInteractionTarget = null
+  const dialog = document.getElementById('prototypeInteractionDialog')
+  dialog?.classList.remove('is-open')
+  dialog?.setAttribute('aria-hidden', 'true')
+}
+
+function savePrototypeInteraction() {
+  if (!prototypeInteractionTarget || !canEditDocument()) return
+
+  const instance = componentInstances.find(
+    (component): component is HmiSegmentedComponentInstance =>
+      component.id === prototypeInteractionTarget?.componentId && component.type === 'segmentedControl'
+  )
+  const pageSelect = document.getElementById('prototypeInteractionPage') as HTMLSelectElement | null
+  const frameSelect = document.getElementById('prototypeInteractionFrame') as HTMLSelectElement | null
+  if (!instance || !pageSelect || !frameSelect || !frameSelect.value) {
+    frameSelect?.focus()
+    return
+  }
+
+  const interactions = normalizeSegmentedInteractions(instance)
+  interactions[prototypeInteractionTarget.optionIndex] = {
+    trigger: 'click',
+    pageId: pageSelect.value,
+    frameId: frameSelect.value,
+  }
+
+  closePrototypeInteractionDialog()
+  renderInspector()
+  saveActiveDocument()
+}
+
+function clearPrototypeInteraction() {
+  if (!prototypeInteractionTarget || !canEditDocument()) return
+
+  const instance = componentInstances.find(
+    (component): component is HmiSegmentedComponentInstance =>
+      component.id === prototypeInteractionTarget?.componentId && component.type === 'segmentedControl'
+  )
+  if (!instance) return
+
+  const interactions = normalizeSegmentedInteractions(instance)
+  interactions[prototypeInteractionTarget.optionIndex] = null
+  closePrototypeInteractionDialog()
+  renderInspector()
+  saveActiveDocument()
+}
+
+function addSegmentedControl(definition?: BuiltinComponentDefinition) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const width = definition?.width ?? 520
+  const height = definition?.height ?? 62
+  const defaultOptions = definition?.defaultOptions?.length
+    ? definition.defaultOptions
+    : ['车身', '门窗', '灯光', '能源']
   const viewport = document.getElementById('canvasViewport')
   const rect = viewport?.getBoundingClientRect()
   const selectedFrameInstance = selectedFrame()
@@ -4333,28 +5339,68 @@ function addSegmentedControl() {
     ? screenToCanvas(rect.left + rect.width / 2, rect.top + rect.height / 2)
     : { x: 420, y: 260 }
   const placement = findOpenComponentPosition(
-    520,
-    62,
+    width,
+    height,
     selectedFrameInstance,
-    { x: center.x - 260, y: center.y - 31 }
+    { x: center.x - width / 2, y: center.y - height / 2 }
   )
   const instance: HmiComponentInstance = {
     id: crypto.randomUUID(),
     type: 'segmentedControl',
-    name: `车辆设置分段选择器 ${nextComponentIndex++}`,
+    name: `${definition?.name ?? '车辆设置分段选择器'} ${nextComponentIndex++}`,
     frameId: selectedFrameInstance?.id ?? null,
     x: placement.x,
     y: placement.y,
-    width: 520,
-    height: 62,
-    selectedIndex: 0,
-    options: ['车身', '门窗', '灯光', '能源'],
+    width,
+    height,
+    selectedIndex: definition?.defaultSelectedIndex ?? 0,
+    options: defaultOptions,
+    optionInteractions: defaultOptions.map(() => null),
   }
 
   syncComponentFrameMembership(instance)
   componentInstances.push(instance)
   selectOnly('component', instance.id)
   renderAll()
+}
+
+function addBuiltinHtmlComponent(definition: BuiltinComponentDefinition) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const selectedFrameInstance = selectedFrame()
+  const placement = findOpenComponentPosition(definition.width, definition.height, selectedFrameInstance)
+  const instance: HmiHtmlComponentInstance = {
+    id: crypto.randomUUID(),
+    type: 'htmlComponent',
+    name: `${definition.name} ${nextComponentIndex++}`,
+    frameId: selectedFrameInstance?.id ?? null,
+    componentDefId: `builtin:${definition.id}`,
+    html: definition.html,
+    x: placement.x,
+    y: placement.y,
+    width: definition.width,
+    height: definition.height,
+  }
+
+  syncComponentFrameMembership(instance)
+  componentInstances.push(instance)
+  selectOnly('component', instance.id)
+  renderAll()
+}
+
+function addBuiltinComponentInstance(definitionId: string) {
+  const definition = builtinComponentDefinitions.find((item) => item.id === definitionId)
+  if (!definition) return
+
+  if (definition.kind === 'segmentedControl') {
+    addSegmentedControl(definition)
+    return
+  }
+
+  addBuiltinHtmlComponent(definition)
 }
 
 function addHtmlComponentInstance(definitionId: string) {
@@ -4387,6 +5433,121 @@ function addHtmlComponentInstance(definitionId: string) {
   renderAll()
 }
 
+function setActiveEditorTool(tool: 'select' | 'text') {
+  activeEditorTool = tool
+  document.body.classList.toggle('is-text-tool', activeEditorTool === 'text')
+}
+
+function textFromEditable(element: HTMLElement) {
+  return element.innerText.replace(/\n+$/, '')
+}
+
+function focusEditableText(componentId: string, selectAll = false) {
+  window.setTimeout(() => {
+    const content = document.querySelector<HTMLElement>(
+      `.hmi-component-frame[data-id="${componentId}"] .hmi-text-content`
+    )
+    if (!content) return
+
+    content.focus()
+    const selection = window.getSelection()
+    const range = document.createRange()
+    range.selectNodeContents(content)
+    if (!selectAll) range.collapse(false)
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+  }, 0)
+}
+
+function commitTextEditing() {
+  if (!editingTextComponentId) return
+
+  const id = editingTextComponentId
+  const instance = componentInstances.find(
+    (component): component is HmiTextComponentInstance => component.id === id && component.type === 'text'
+  )
+  const content = document.querySelector<HTMLElement>(
+    `.hmi-component-frame[data-id="${id}"] .hmi-text-content`
+  )
+
+  if (instance && content) {
+    instance.text = textFromEditable(content)
+    if (!instance.text.trim()) instance.text = '文本'
+    applyTextAutoSize(instance)
+  }
+
+  editingTextComponentId = null
+  renderComponentLayer()
+  renderInspector()
+  renderLayerPanel()
+  saveActiveDocument()
+}
+
+function startTextEditing(instance: HmiTextComponentInstance, selectAll = false) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  selectedTargetKeys = new Set([targetKey('component', instance.id)])
+  selectionTarget = { kind: 'component', id: instance.id }
+  editingTextComponentId = instance.id
+  updateLocalEditingPresence(`正在编辑 ${instance.name}`)
+  renderComponentLayer()
+  renderInspector()
+  renderLayerPanel()
+  focusEditableText(instance.id, selectAll)
+}
+
+function addTextComponentAt(point?: { x: number; y: number }) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const width = 240
+  const height = 64
+  const targetFrame = point ? frameAtCanvasPoint(point.x, point.y) : selectedFrame()
+  const viewport = document.getElementById('canvasViewport')
+  const rect = viewport?.getBoundingClientRect()
+  const center = rect
+    ? screenToCanvas(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    : { x: 420, y: 260 }
+  const placement = point
+    ? { x: Math.round(point.x), y: Math.round(point.y) }
+    : findOpenComponentPosition(width, height, targetFrame, {
+        x: center.x - width / 2,
+        y: center.y - height / 2,
+      })
+  const instance: HmiTextComponentInstance = {
+    id: crypto.randomUUID(),
+    type: 'text',
+    name: `文本 ${nextComponentIndex++}`,
+    frameId: targetFrame?.id ?? null,
+    x: placement.x,
+    y: placement.y,
+    width,
+    height,
+    text: '文本',
+    fontFamily: DEFAULT_TEXT_FONT_FAMILY,
+    fontSize: 24,
+    fontWeight: 400,
+    color: DEFAULT_TEXT_COLOR,
+    textAlign: 'left',
+    lineHeight: 1.35,
+    letterSpacing: 0,
+    textResizeMode: 'autoWidth',
+  }
+
+  applyTextAutoSize(instance)
+  syncComponentFrameMembership(instance)
+  if (targetFrame && !instance.frameId) instance.frameId = targetFrame.id
+  componentInstances.push(instance)
+  setActiveEditorTool('select')
+  startTextEditing(instance, true)
+  saveActiveDocument()
+}
+
 function addFrame() {
   if (!canEditDocument()) {
     showReadOnlyNotice()
@@ -4401,7 +5562,7 @@ function addFrame() {
     y: placement.y,
     width: 720,
     height: 480,
-    fill: '#111821',
+    fill: DEFAULT_FRAME_FILL,
   }
 
   frameInstances.push(frame)
@@ -4414,9 +5575,42 @@ function bindComponentFrames(layer: HTMLElement) {
     const instance = componentInstances.find((item) => item.id === frame.dataset.id)
     if (!instance) return
 
+    const textContent = frame.querySelector<HTMLElement>('.hmi-text-content[contenteditable="true"]')
+    textContent?.addEventListener('pointerdown', (event) => {
+      event.stopPropagation()
+    })
+    textContent?.addEventListener('input', () => {
+      if (instance.type !== 'text') return
+      instance.text = textFromEditable(textContent)
+      applyTextAutoSize(instance)
+      updateRenderedObjectNode(instance)
+      renderInspector()
+      saveActiveDocument()
+    })
+    textContent?.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        commitTextEditing()
+      }
+    })
+    textContent?.addEventListener('blur', () => {
+      if (editingTextComponentId === instance.id) commitTextEditing()
+    })
+
     frame.addEventListener('pointerdown', (event) => {
       const target = event.target as HTMLElement
       if (target.closest('.resize-edge')) return
+      if (editingTextComponentId === instance.id) return
+      if (editingTextComponentId && editingTextComponentId !== instance.id) {
+        commitTextEditing()
+      }
+      if (instance.type === 'text' && activeEditorTool === 'text') {
+        event.preventDefault()
+        event.stopPropagation()
+        setActiveEditorTool('select')
+        startTextEditing(instance)
+        return
+      }
 
       const wasAlreadySelected = isSelected('component', instance.id)
       if (!wasAlreadySelected) selectOnly('component', instance.id)
@@ -4426,13 +5620,22 @@ function bindComponentFrames(layer: HTMLElement) {
       if (wasAlreadySelected && selectedTargetKeys.size > 1) {
         startSelectionDrag(event)
       } else {
-        startComponentPointerInteraction(event, instance, target.closest('.hmi-segment-item'))
+        startComponentPointerInteraction(event, instance)
       }
+    })
+
+    frame.addEventListener('dblclick', (event) => {
+      if (instance.type !== 'text') return
+      if ((event.target as HTMLElement).closest('.resize-edge')) return
+      event.preventDefault()
+      event.stopPropagation()
+      startTextEditing(instance)
     })
 
     frame.querySelectorAll<HTMLElement>('.resize-edge').forEach((edge) => {
       edge.addEventListener('pointerdown', (event) => {
         event.stopPropagation()
+        if (editingTextComponentId) commitTextEditing()
         selectOnly('component', instance.id)
         startResize(event, instance, edge.dataset.edge as ResizeEdge)
       })
@@ -4448,6 +5651,7 @@ function bindFrameNodes(layer: HTMLElement) {
     node.addEventListener('pointerdown', (event) => {
       const target = event.target as HTMLElement
       if (target.closest('.resize-edge')) return
+      if (editingTextComponentId) commitTextEditing()
 
       const wasAlreadySelected = isSelected('frame', frame.id)
       if (!wasAlreadySelected) selectOnly('frame', frame.id)
@@ -4467,6 +5671,7 @@ function bindFrameNodes(layer: HTMLElement) {
     node.querySelectorAll<HTMLElement>('.resize-edge').forEach((edge) => {
       edge.addEventListener('pointerdown', (event) => {
         event.stopPropagation()
+        if (editingTextComponentId) commitTextEditing()
         selectOnly('frame', frame.id)
         startResize(event, frame, edge.dataset.edge as ResizeEdge)
       })
@@ -4476,8 +5681,7 @@ function bindFrameNodes(layer: HTMLElement) {
 
 function startComponentPointerInteraction(
   event: PointerEvent,
-  instance: HmiComponentInstance,
-  segmentItem: Element | null
+  instance: HmiComponentInstance
 ) {
   event.preventDefault()
   event.stopPropagation()
@@ -4496,24 +5700,11 @@ function startComponentPointerInteraction(
     }
   }
 
-  const finishClick = (upEvent: PointerEvent) => {
+  const finishClick = () => {
     window.removeEventListener('pointermove', startDragIfNeeded)
     window.removeEventListener('pointerup', finishClick)
 
     if (dragged) return
-
-    if (segmentItem instanceof HTMLElement) {
-      if (!canEditDocument()) return
-      const index = Number(segmentItem.dataset.index)
-      if (instance.type === 'segmentedControl' && Number.isFinite(index)) instance.selectedIndex = index
-      const control = segmentItem.closest<HTMLElement>('.hmi-segmented-control')
-      if (control) {
-        control.dataset.selectedIndex =
-          instance.type === 'segmentedControl' ? String(instance.selectedIndex) : String(index || 0)
-        syncSegmentedSlider(control)
-      }
-      createRipple(upEvent, segmentItem)
-    }
   }
 
   window.addEventListener('pointermove', startDragIfNeeded)
@@ -4674,6 +5865,9 @@ function startResize(event: PointerEvent, instance: HmiCanvasObject, edge: Resiz
   if (!canEditDocument()) return
   event.preventDefault()
   updateLocalEditingPresence(`正在调整 ${canvasObjectLabel(instance)}`)
+  if (!('fill' in instance) && instance.type === 'text') {
+    instance.textResizeMode = 'fixed'
+  }
   const startX = event.clientX
   const startY = event.clientY
   const origin = { ...instance }
@@ -4861,6 +6055,10 @@ function previewStyles() {
       box-shadow: 0 32px 90px rgba(0, 0, 0, 0.42);
     }
 
+    .preview-screen[hidden] {
+      display: none;
+    }
+
     .preview-stage {
       position: relative;
       width: 1440px;
@@ -4892,6 +6090,31 @@ function previewStyles() {
       pointer-events: auto;
     }
 
+    .hmi-text-root {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-start;
+      overflow: hidden;
+      word-break: break-word;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .hmi-text-root.is-auto-width {
+      white-space: pre;
+    }
+
+    .hmi-text-root.is-auto-height,
+    .hmi-text-root.is-fixed {
+      white-space: pre-wrap;
+    }
+
+    .hmi-text-content {
+      width: 100%;
+      min-width: 0;
+    }
+
     .preview-frame {
       position: absolute;
       border: 1px solid rgba(30, 36, 52, 0.14);
@@ -4900,6 +6123,16 @@ function previewStyles() {
     }
 
     ${styles.match(/\.hmi-segmented-root[\s\S]*?@keyframes hmi-ripple \{[\s\S]*?\n  \}/)?.[0] ?? ''}
+
+    .preview-component .hmi-segmented-root,
+    .preview-component .hmi-segmented-control,
+    .preview-component .hmi-segment-item {
+      pointer-events: auto;
+    }
+
+    .preview-component .hmi-segment-item {
+      cursor: pointer;
+    }
   `
 }
 
@@ -4938,35 +6171,62 @@ function previewTargetFrame() {
 
 function buildPreviewDocument() {
   const previewFrame = previewTargetFrame()
-  const componentsForPreview = previewFrame
-    ? componentInstances.filter((component) => componentBelongsToFrame(component, previewFrame))
-    : componentInstances
+  const previewFrameEntries = pages.flatMap((page) =>
+    page.frames.map((frame) => ({
+      page,
+      frame,
+    }))
+  )
+  const activePreviewFrame = previewFrame ?? previewFrameEntries[0]?.frame ?? null
 
-  const componentsHtml = componentsForPreview
-    .map((instance) => {
-      const left = previewFrame ? instance.x - previewFrame.x : instance.x
-      const top = previewFrame ? instance.y - previewFrame.y : instance.y
+  const previewScreensHtml = previewFrameEntries
+    .map(({ page, frame }) => {
+      const componentsHtml = page.components
+        .filter((component) => componentBelongsToFrame(component, frame))
+        .map((instance) => {
+          const left = instance.x - frame.x
+          const top = instance.y - frame.y
+
+          return `
+            <div class="preview-component" style="left: ${left}px; top: ${top}px; width: ${instance.width}px; height: ${instance.height}px;">
+              ${renderComponentContent(instance)}
+            </div>
+          `
+        })
+        .join('')
 
       return `
-        <div class="preview-component" style="left: ${left}px; top: ${top}px; width: ${instance.width}px; height: ${instance.height}px;">
-          ${renderComponentContent(instance)}
-        </div>
+        <section
+          class="preview-screen"
+          data-page-id="${escapeHtml(page.id)}"
+          data-frame-id="${escapeHtml(frame.id)}"
+          style="width: ${frame.width}px; height: ${frame.height}px; background: ${frame.fill};"
+          ${activePreviewFrame?.id === frame.id ? '' : 'hidden'}
+        >
+          ${componentsHtml}
+        </section>
       `
     })
     .join('')
 
-  const previewContent = previewFrame
+  const previewContent = activePreviewFrame
     ? `
       <main class="preview-shell">
-        <section class="preview-screen" style="width: ${previewFrame.width}px; height: ${previewFrame.height}px; background: ${previewFrame.fill};">
-          ${componentsHtml}
-        </section>
+        ${previewScreensHtml}
       </main>
     `
     : `
       <main class="preview-shell">
         <section class="preview-stage">
-          ${componentsHtml}
+          ${componentInstances
+            .map(
+              (instance) => `
+                <div class="preview-component" style="left: ${instance.x}px; top: ${instance.y}px; width: ${instance.width}px; height: ${instance.height}px;">
+                  ${renderComponentContent(instance)}
+                </div>
+              `
+            )
+            .join('')}
         </section>
       </main>
     `
@@ -4983,19 +6243,73 @@ function buildPreviewDocument() {
       <body>
         ${previewContent}
         <script>
-          ${syncSegmentedSlider.toString()}
-          ${createRipple.toString()}
+          function syncPreviewSegmentedSlider(root) {
+            const controls = Array.from(root.querySelectorAll('.hmi-segmented-control'))
+            controls.forEach((control) => {
+              const items = Array.from(control.querySelectorAll('.hmi-segment-item'))
+              const slider = control.querySelector('.hmi-slider-bg')
+              if (!slider || items.length === 0) return
+
+              const selectedIndex = Math.min(
+                Math.max(Number(control.dataset.selectedIndex || 0), 0),
+                items.length - 1
+              )
+              const style = getComputedStyle(control)
+              const paddingX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+              const itemWidth = (control.clientWidth - paddingX) / items.length
+
+              items.forEach((item, index) => {
+                item.dataset.index = String(index)
+                item.classList.toggle('active', index === selectedIndex)
+              })
+
+              slider.style.width = itemWidth + 'px'
+              slider.style.transform = 'translateX(' + selectedIndex * itemWidth + 'px)'
+            })
+          }
+
+          function createPreviewRipple(event, item) {
+            const oldRipple = item.querySelector('.hmi-ripple')
+            if (oldRipple) oldRipple.remove()
+
+            const ripple = document.createElement('span')
+            const rect = item.getBoundingClientRect()
+            const size = Math.max(rect.width, rect.height)
+            const x = event.clientX - rect.left - size / 2
+            const y = event.clientY - rect.top - size / 2
+
+            ripple.className = 'hmi-ripple'
+            ripple.style.width = size + 'px'
+            ripple.style.height = size + 'px'
+            ripple.style.left = x + 'px'
+            ripple.style.top = y + 'px'
+            item.append(ripple)
+            window.setTimeout(() => ripple.remove(), 600)
+          }
+
+          function showPreviewFrame(frameId) {
+            const screens = Array.from(document.querySelectorAll('.preview-screen'))
+            const target = screens.find((screen) => screen.dataset.frameId === frameId)
+            if (!target) return
+            screens.forEach((screen) => {
+              screen.hidden = screen !== target
+            })
+            syncPreviewSegmentedSlider(document)
+          }
           document.querySelectorAll('.hmi-segmented-control').forEach((control) => {
             control.addEventListener('click', (event) => {
               const item = event.target.closest('.hmi-segment-item')
               if (!item) return
               control.dataset.selectedIndex = item.dataset.index || '0'
-              syncSegmentedSlider(document)
-              createRipple(event, item)
+              syncPreviewSegmentedSlider(document)
+              createPreviewRipple(event, item)
+              if (item.dataset.prototypeTrigger === 'click' && item.dataset.jumpFrameId) {
+                window.setTimeout(() => showPreviewFrame(item.dataset.jumpFrameId), 120)
+              }
             })
           })
-          window.addEventListener('load', () => syncSegmentedSlider(document))
-          window.addEventListener('resize', () => syncSegmentedSlider(document))
+          window.addEventListener('load', () => syncPreviewSegmentedSlider(document))
+          window.addEventListener('resize', () => syncPreviewSegmentedSlider(document))
         </script>
       </body>
     </html>
@@ -5072,6 +6386,9 @@ function bindGlobalControls() {
   document.getElementById('openHtmlComponentDialog')?.addEventListener('click', openHtmlComponentDialog)
   document.getElementById('closeHtmlComponentDialog')?.addEventListener('click', closeHtmlComponentDialog)
   document.getElementById('addHtmlComponentButton')?.addEventListener('click', () => void addHtmlComponentDefinition())
+  document.getElementById('closePrototypeInteractionDialog')?.addEventListener('click', closePrototypeInteractionDialog)
+  document.getElementById('savePrototypeInteractionButton')?.addEventListener('click', savePrototypeInteraction)
+  document.getElementById('clearPrototypeInteractionButton')?.addEventListener('click', clearPrototypeInteraction)
   document
     .getElementById('refreshComponentLibraryButton')
     ?.addEventListener('click', () => void refreshTeamComponentLibrary(true))
@@ -5087,6 +6404,7 @@ function bindGlobalControls() {
 
   const viewport = document.getElementById('canvasViewport')
   const htmlComponentDialog = document.getElementById('htmlComponentDialog')
+  const prototypeInteractionDialog = document.getElementById('prototypeInteractionDialog')
   const componentLibraryImportInput = document.getElementById('componentLibraryImportInput') as HTMLInputElement | null
 
   componentLibraryImportInput?.addEventListener('change', async () => {
@@ -5105,15 +6423,41 @@ function bindGlobalControls() {
   htmlComponentDialog?.addEventListener('pointerdown', (event) => {
     if (event.target === htmlComponentDialog) closeHtmlComponentDialog()
   })
+  prototypeInteractionDialog?.addEventListener('pointerdown', (event) => {
+    if (event.target === prototypeInteractionDialog) closePrototypeInteractionDialog()
+  })
+
+  window.addEventListener('pointerdown', (event) => {
+    if ((event.target as HTMLElement | null)?.closest('.page-context-menu')) return
+    closePageContextMenu()
+  })
+  window.addEventListener('contextmenu', (event) => {
+    const target = event.target as HTMLElement | null
+    if (target?.closest('.page-item') || target?.closest('.page-context-menu')) return
+    closePageContextMenu()
+  })
+  window.addEventListener('resize', closePageContextMenu)
+  window.addEventListener('scroll', closePageContextMenu, true)
 
   viewport?.addEventListener('pointerdown', (event) => {
     const target = event.target as HTMLElement
-    if (target.closest('.hmi-component-frame') || target.closest('.hmi-frame')) return
+    if (target.closest('.hmi-component-frame')) return
+    if (editingTextComponentId) commitTextEditing()
 
     if (event.button === 1 || isSpacePressed) {
       startViewportPan(event)
       return
     }
+
+    if (activeEditorTool === 'text') {
+      if (event.button !== 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      addTextComponentAt(screenToCanvas(event.clientX, event.clientY))
+      return
+    }
+
+    if (target.closest('.hmi-frame')) return
 
     startMarqueeSelection(event)
   })
@@ -5124,6 +6468,7 @@ function bindGlobalControls() {
     'wheel',
     (event) => {
       event.preventDefault()
+      closePageContextMenu()
 
       if (event.ctrlKey || event.metaKey) {
         const direction = event.deltaY > 0 ? -0.08 : 0.08
@@ -5142,11 +6487,28 @@ function bindGlobalControls() {
     const target = event.target as HTMLElement | null
 
     if (event.key === 'Escape') {
+      if (editingTextComponentId) {
+        event.preventDefault()
+        commitTextEditing()
+      }
+      closePageContextMenu()
       closeHtmlComponentDialog()
+      closePrototypeInteractionDialog()
+      setActiveEditorTool('select')
       return
     }
 
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+
+    if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === 't') {
+      event.preventDefault()
+      if (!canEditDocument()) {
+        showReadOnlyNotice()
+        return
+      }
+      setActiveEditorTool('text')
+      return
+    }
 
     if (event.key === 'Delete' || event.key === 'Backspace') {
       if (selectedTargetKeys.size > 0) {
@@ -5199,14 +6561,9 @@ function zoomFromViewportCenter(delta: number) {
 }
 
 function mountLibraryPreview() {
-  const preview = document.getElementById('libraryPreview')
-  if (!preview) return
-
-  preview.innerHTML = renderSegmentedControl({
-    selectedIndex: 1,
-    options: ['车身', '门窗', '能源'],
+  document.querySelectorAll<HTMLElement>('[data-builtin-preview]').forEach((preview) => {
+    syncSegmentedSlider(preview)
   })
-  syncSegmentedSlider(preview)
 }
 
 async function bootApplication() {
