@@ -8,7 +8,17 @@ import { builtinComponentDefinitions, type BuiltinComponentDefinition } from './
 
 effects()
 
-type HmiComponentType = 'segmentedControl' | 'htmlComponent' | 'text'
+type HmiComponentType = 'segmentedControl' | 'htmlComponent' | 'text' | 'rectangle'
+
+type HmiShellContainerTrigger = 'swipeDown' | 'dragDown'
+
+type HmiShellContainerInteraction = {
+  trigger: HmiShellContainerTrigger
+  action: 'openOverlay'
+  overlayId: string
+  enabled: boolean
+  threshold: number
+}
 
 type HmiBaseComponentInstance = {
   id: string
@@ -19,13 +29,37 @@ type HmiBaseComponentInstance = {
   y: number
   width: number
   height: number
+  groupId?: string
+  groupName?: string
+  interaction?: HmiPrototypeInteraction | null
 }
 
-type HmiPrototypeInteraction = {
-  trigger: 'click'
+type HmiPrototypeTrigger = 'click'
+type HmiPrototypeInteractionAction = 'jumpFrame' | 'openPopup' | 'openOverlay'
+
+type HmiPrototypeJumpFrameInteraction = {
+  trigger: HmiPrototypeTrigger
+  action: 'jumpFrame'
   pageId: string
   frameId: string
 }
+
+type HmiPrototypeOpenPopupInteraction = {
+  trigger: HmiPrototypeTrigger
+  action: 'openPopup'
+  popupId: string
+}
+
+type HmiPrototypeOpenOverlayInteraction = {
+  trigger: HmiPrototypeTrigger
+  action: 'openOverlay'
+  overlayId: string
+}
+
+type HmiPrototypeInteraction =
+  | HmiPrototypeJumpFrameInteraction
+  | HmiPrototypeOpenPopupInteraction
+  | HmiPrototypeOpenOverlayInteraction
 
 type HmiSegmentedOptionInteraction = HmiPrototypeInteraction | null
 
@@ -58,11 +92,27 @@ type HmiTextComponentInstance = HmiBaseComponentInstance & {
   textResizeMode: HmiTextResizeMode
 }
 
-type HmiComponentInstance = HmiSegmentedComponentInstance | HmiHtmlComponentInstance | HmiTextComponentInstance
+type HmiRectangleComponentInstance = HmiBaseComponentInstance & {
+  type: 'rectangle'
+  fillColor: string
+  stroke: string
+  strokeWidth: number
+  cornerRadius: number
+  opacity: number
+}
+
+type HmiComponentInstance =
+  | HmiSegmentedComponentInstance
+  | HmiHtmlComponentInstance
+  | HmiTextComponentInstance
+  | HmiRectangleComponentInstance
 
 type HmiFrameInstance = {
   id: string
   name: string
+  moduleId?: string
+  showStatusBar?: boolean
+  showBottomDock?: boolean
   x: number
   y: number
   width: number
@@ -73,11 +123,61 @@ type HmiFrameInstance = {
 type HmiPageInstance = {
   id: string
   name: string
+  moduleId?: string
   frames: HmiFrameInstance[]
   components: HmiComponentInstance[]
 }
 
-type HmiCanvasObject = HmiComponentInstance | HmiFrameInstance
+type HmiCanvasViewState = {
+  canvasScale: number
+  canvasPanX: number
+  canvasPanY: number
+}
+
+type HmiPageViewStates = Record<string, HmiCanvasViewState>
+
+type HmiShellRole = 'statusBar' | 'bottomDock'
+
+type HmiShellFrame = {
+  id: string
+  name: string
+  role: HmiShellRole
+  x: number
+  y: number
+  width: number
+  height: number
+  fill: string
+  components: HmiComponentInstance[]
+  enabled: boolean
+  builtinComponentId: string
+  containerInteraction?: HmiShellContainerInteraction | null
+}
+
+type HmiOverlayOpenAnimation = 'fade' | 'follow-drag'
+
+type HmiOverlayFrame = {
+  id: string
+  name: string
+  resourceId: string
+  x: number
+  y: number
+  width: number
+  height: number
+  fill: string
+  cornerRadius: number
+  components: HmiComponentInstance[]
+  enabled: boolean
+  builtinComponentId: string
+  openAnimation: HmiOverlayOpenAnimation
+  maskColor: string
+  backdropBlur: string
+  animationDuration: number
+}
+
+type HmiEditableFrame = HmiFrameInstance | HmiShellFrame | HmiOverlayFrame
+type HmiResourceFrame = HmiShellFrame | HmiOverlayFrame
+
+type HmiCanvasObject = HmiComponentInstance | HmiEditableFrame
 
 type SelectionTarget = {
   kind: 'frame' | 'component'
@@ -103,6 +203,83 @@ type HtmlComponentLibraryPackage = {
 }
 
 type LibraryTab = 'builtins' | 'custom'
+type HmiEditorTool = 'select' | 'text' | 'rectangle'
+
+type PopupReviewStatus = 'draft' | 'todo' | 'checked'
+
+type PopupModule = {
+  id: string
+  name: string
+  order: number
+}
+
+type PopupCrop = {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+type PopupDefinition = {
+  id: string
+  moduleId: string
+  name: string
+  type: string
+  title: string
+  content: string
+  primaryButton: string
+  secondaryButton: string
+  width: number
+  height: number
+  sourceImage: string
+  crop: PopupCrop | null
+  reviewStatus: PopupReviewStatus
+  note: string
+}
+
+type SystemShellItemKind = 'statusBar' | 'dock' | 'globalBack' | 'globalHome' | 'shortcut' | 'custom'
+type SystemShellVisibility = 'always' | 'perFrame' | 'hidden'
+
+type SystemShellItem = {
+  id: string
+  name: string
+  kind: SystemShellItemKind
+  order: number
+  enabled: boolean
+  visibility: SystemShellVisibility
+  note: string
+}
+
+type HmiStatusBarTheme = 'dark' | 'light'
+
+type HmiStatusBarConfig = {
+  enabled: boolean
+  builtinComponentId: string
+  html: string
+  width: number
+  height: number
+  theme: HmiStatusBarTheme
+  time: string
+  modeText: string
+  network: string
+  battery: number
+}
+
+type HmiSystemShellConfig = {
+  statusBar: HmiStatusBarConfig
+  shellFrames: HmiShellFrame[]
+}
+
+type OverlayResourceKind = 'popupLibrary' | 'toast' | 'notification' | 'quickControls' | 'custom'
+
+type OverlayResource = {
+  id: string
+  name: string
+  kind: OverlayResourceKind
+  order: number
+  enabled: boolean
+  note: string
+}
 
 type HmiSavedDocument = {
   id: string
@@ -111,6 +288,7 @@ type HmiSavedDocument = {
   updatedAt: string
   activePageId: string
   pages: HmiPageInstance[]
+  pageViewStates: HmiPageViewStates
   canvasScale: number
   canvasPanX: number
   canvasPanY: number
@@ -118,7 +296,28 @@ type HmiSavedDocument = {
   nextComponentIndex: number
   nextFrameIndex: number
   nextPageIndex: number
+  popupModules: PopupModule[]
+  popupDefinitions: PopupDefinition[]
+  systemShellItems: SystemShellItem[]
+  systemShell: HmiSystemShellConfig
+  overlayResources: OverlayResource[]
+  overlayFrames: HmiOverlayFrame[]
 }
+
+type HmiEditorClipboard = {
+  surface: HmiEditorSurface
+  frames: HmiFrameInstance[]
+  components: HmiComponentInstance[]
+}
+
+type HmiEditorSurface = 'appContent' | 'systemShell' | 'overlay'
+
+type SidebarReorderKind = 'page' | 'frame' | 'component'
+
+type SidebarReorderState = {
+  kind: SidebarReorderKind
+  id: string
+} | null
 
 type CollaborationUser = {
   id: string
@@ -168,6 +367,7 @@ let pages: HmiPageInstance[] = [createDefaultPage()]
 let activePageId = pages[0].id
 let frameInstances: HmiFrameInstance[] = pages[0].frames
 let componentInstances: HmiComponentInstance[] = pages[0].components
+let pageViewStates: HmiPageViewStates = {}
 const HTML_COMPONENT_LIBRARY_STORAGE_KEY = 'hmi-builder.html-components.v1'
 const DOCUMENT_STORAGE_KEY = 'hmi-builder.documents.v1'
 const COLLAB_SESSION_STORAGE_KEY = 'hmi-builder.collab-session.v1'
@@ -175,8 +375,57 @@ const PREVIEW_DOCUMENT_STORAGE_PREFIX = 'hmi-builder.preview.'
 const LOCAL_COLLAB_ORIGIN = 'hmi-local-save'
 const DEFAULT_FRAME_FILL = '#ffffff'
 const LEGACY_DEFAULT_FRAME_FILL = '#111821'
+const DEFAULT_APP_FRAME_WIDTH = 1920
+const DEFAULT_APP_FRAME_HEIGHT = 1080
+const CANVAS_MIN_ZOOM = 0.08
+const CANVAS_MAX_ZOOM = 4
+const CANVAS_ZOOM_STEP = 1.15
+const CANVAS_WHEEL_ZOOM_SENSITIVITY = 0.0015
+const DEFAULT_CANVAS_VIEW_STATE: HmiCanvasViewState = {
+  canvasScale: 1,
+  canvasPanX: 0,
+  canvasPanY: 0,
+}
 const DEFAULT_TEXT_FONT_FAMILY = 'PingFang SC'
 const DEFAULT_TEXT_COLOR = '#111827'
+const MIN_TEXT_BOX_WIDTH = 40
+const MIN_TEXT_BOX_HEIGHT = 32
+const TEXT_CREATION_DRAG_THRESHOLD = 6
+const DEFAULT_RECTANGLE_SIZE = 100
+const MIN_RECTANGLE_SIZE = 1
+const RECTANGLE_CREATION_DRAG_THRESHOLD = 3
+const DEFAULT_RECTANGLE_FILL = '#d9e8ff'
+const DEFAULT_RECTANGLE_STROKE = 'transparent'
+const EDIT_HISTORY_LIMIT = 100
+const EDIT_HISTORY_COALESCE_MS = 1200
+const PASTE_OFFSET_STEP = 28
+const DEFAULT_SHELL_DRAG_THRESHOLD = 48
+const SYSTEM_STATUS_BAR_COMPONENT_ID = 'system-status-bar'
+const SYSTEM_BOTTOM_DOCK_COMPONENT_ID = 'system-bottom-dock'
+const GLOBAL_MODAL_COMPONENT_ID = 'global-modal'
+const OVERLAY_QUICK_PANEL_COMPONENT_ID = 'overlay-quick-panel'
+const LEGACY_QUICK_CONTROLS_OVERLAY_ID = 'quick-controls'
+const DEFAULT_POPUP_MODULES: PopupModule[] = [
+  { id: 'vehicle-settings', name: '车辆设置', order: 10 },
+  { id: 'home', name: '主页', order: 20 },
+  { id: 'media', name: '多媒体', order: 30 },
+  { id: 'climate', name: '空调', order: 40 },
+  { id: 'navigation', name: '导航', order: 50 },
+  { id: 'system', name: '系统', order: 60 },
+]
+const DEFAULT_SYSTEM_SHELL_ITEMS: SystemShellItem[] = [
+  { id: 'status-bar', name: '状态栏', kind: 'statusBar', order: 10, enabled: true, visibility: 'always', note: '' },
+  { id: 'bottom-dock', name: '底部 Dock', kind: 'dock', order: 20, enabled: true, visibility: 'always', note: '' },
+  { id: 'global-back', name: '全局返回', kind: 'globalBack', order: 30, enabled: true, visibility: 'perFrame', note: '' },
+  { id: 'global-home', name: 'Home 入口', kind: 'globalHome', order: 40, enabled: true, visibility: 'perFrame', note: '' },
+  { id: 'global-shortcuts', name: '全局快捷入口', kind: 'shortcut', order: 50, enabled: true, visibility: 'perFrame', note: '' },
+]
+const DEFAULT_OVERLAY_RESOURCES: OverlayResource[] = [
+  { id: 'popup-library', name: '弹窗库', kind: 'popupLibrary', order: 10, enabled: true, note: '' },
+  { id: 'toast-layer', name: 'Toast', kind: 'toast', order: 20, enabled: true, note: '' },
+  { id: 'notification-center', name: '通知', kind: 'notification', order: 30, enabled: true, note: '' },
+  { id: OVERLAY_QUICK_PANEL_COMPONENT_ID, name: '快捷控制面板', kind: 'quickControls', order: 40, enabled: true, note: '' },
+]
 let activeLibraryTab: LibraryTab = 'builtins'
 const DEFAULT_CANVAS_BACKGROUND = '#eef1f6'
 const htmlComponentDefinitions: HtmlComponentDefinition[] = loadHtmlComponentDefinitions()
@@ -192,7 +441,7 @@ let collaborationPresences: CollaborationPresence[] = []
 let teamUsers: CollaborationUser[] = []
 let isApplyingRemoteDocument = false
 let selectionTarget: SelectionTarget = null
-let activeEditorTool: 'select' | 'text' = 'select'
+let activeEditorTool: HmiEditorTool = 'select'
 let editingTextComponentId: string | null = null
 let nextComponentIndex = 1
 let nextFrameIndex = 1
@@ -202,13 +451,38 @@ let canvasScale = 1
 let canvasPanX = 0
 let canvasPanY = 0
 let canvasBackground = DEFAULT_CANVAS_BACKGROUND
+let popupModules: PopupModule[] = clonePopupModules(DEFAULT_POPUP_MODULES)
+let popupDefinitions: PopupDefinition[] = []
+let activePopupModuleFilter = 'all'
+let popupLibrarySearchQuery = ''
+let currentFramePopupQuery = ''
+let editingPopupDefinitionId: string | null = null
+let systemShellItems: SystemShellItem[] = cloneSystemShellItems(DEFAULT_SYSTEM_SHELL_ITEMS)
+let systemShell: HmiSystemShellConfig = normalizeSystemShellConfig(undefined)
+let overlayResources: OverlayResource[] = cloneOverlayResources(DEFAULT_OVERLAY_RESOURCES)
+let overlayFrames: HmiOverlayFrame[] = normalizeOverlayFrames(undefined, overlayResources)
+let prototypePopupFilterScope: 'current' | 'all' = 'current'
+let prototypePopupSearchQuery = ''
 let isSpacePressed = false
 let activeDropFrameId: string | null = null
+let activeEditorSurface: HmiEditorSurface = 'appContent'
+let activeSystemShellItemId: string | null = null
+let activeOverlayResourceId: string | null = null
+let expandedSystemShellItemIds = new Set<string>()
+let expandedOverlayResourceIds = new Set<string>()
 let selectedTargetKeys = new Set<string>()
 let documentSaveTimer: number | null = null
 let layerClickTimer: number | null = null
 let pageContextMenuPageId: string | null = null
 let prototypeInteractionTarget: { componentId: string; optionIndex: number } | null = null
+let undoStack: HmiSavedDocument[] = []
+let redoStack: HmiSavedDocument[] = []
+let isRestoringHistory = false
+let historyCoalesceState: { key: string; updatedAt: number } | null = null
+let editorClipboard: HmiEditorClipboard | null = null
+let clipboardPasteCount = 0
+let sidebarReorderState: SidebarReorderState = null
+let activeColorPopoverCleanup: (() => void) | null = null
 
 const segmentIconPaths = [
   'M160 512h704c0-212.052-171.948-384-384-384S160 299.948 160 512z m640 64H160c0 212.052 171.948 384 384 384s384-171.948 384-384h-64z',
@@ -234,6 +508,7 @@ const styles = `
     --accent: #0d99ff;
     --accent-strong: #0877d6;
     --canvas-bg: #eef1f6;
+    --canvas-label-scale: 1;
     font-family: Inter, "PingFang SC", "SF Pro Display", sans-serif;
   }
 
@@ -711,7 +986,8 @@ const styles = `
 
   .left-content {
     font-size: 11px;
-    padding-right: 15px;
+    padding-left: 10px;
+    padding-right: 10px;
   }
 
   .section-card {
@@ -721,11 +997,11 @@ const styles = `
   }
 
   .left-content .section-card {
-    width: 208px;
+    width: 218px;
     max-width: 100%;
   }
 
-  .left-content .section-card:first-child {
+  .left-content .app-content-section {
     min-height: 400px;
   }
 
@@ -788,13 +1064,14 @@ const styles = `
     width: 100%;
     min-height: 38px;
     padding: 0 12px;
-    border-radius: 10px;
+    border-radius: 4px;
     background: transparent;
-    border: 1px solid transparent;
+    border: 0;
     color: var(--text);
     text-align: left;
     cursor: default;
     user-select: none;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
   }
 
   .left-content .page-item,
@@ -802,10 +1079,11 @@ const styles = `
     font-size: 11px;
   }
 
+  .left-content .layer-list .layer-item,
   .left-content .page-item {
     height: 24px;
     min-height: 24px;
-    border-radius: 8px;
+    border-radius: 4px;
   }
 
   .page-item:focus-visible,
@@ -814,9 +1092,63 @@ const styles = `
     outline-offset: 2px;
   }
 
+  .page-item:hover:not(.is-active),
+  .layer-item:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.075);
+    color: var(--text);
+  }
+
   .page-item.is-active,
   .layer-item.is-active {
-    background: rgba(84, 136, 204, 0.32);
+    background: rgba(13, 153, 255, 0.22);
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  .page-item.is-active:hover,
+  .layer-item.is-active:hover {
+    background: rgba(13, 153, 255, 0.3);
+  }
+
+  .page-item[draggable="true"],
+  .layer-item[draggable="true"] {
+    cursor: grab;
+  }
+
+  .page-item.is-dragging,
+  .layer-item.is-dragging {
+    opacity: 0.42;
+  }
+
+  .page-item.is-drop-before,
+  .layer-item.is-drop-before,
+  .page-item.is-drop-after,
+  .layer-item.is-drop-after {
+    position: relative;
+  }
+
+  .page-item.is-drop-before::before,
+  .layer-item.is-drop-before::before,
+  .page-item.is-drop-after::after,
+  .layer-item.is-drop-after::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 0 1px rgba(13, 153, 255, 0.18);
+  }
+
+  .page-item.is-drop-before::before,
+  .layer-item.is-drop-before::before {
+    top: -1px;
+  }
+
+  .page-item.is-drop-after::after,
+  .layer-item.is-drop-after::after {
+    bottom: -1px;
   }
 
   .page-caret,
@@ -833,6 +1165,62 @@ const styles = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .layer-section-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 12px 0 6px;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .layer-section-label:first-child {
+    margin-top: 0;
+  }
+
+  .layer-section-label .icon-button {
+    width: 22px;
+    height: 22px;
+    font-size: 15px;
+  }
+
+  .resource-enter-arrow {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: default;
+    transition: color 0.16s ease, transform 0.16s ease;
+  }
+
+  .layer-item:hover .resource-enter-arrow,
+  .layer-item.is-active .resource-enter-arrow {
+    color: var(--text);
+    transform: translateX(1px);
+  }
+
+  .resource-enter-arrow.is-expanded,
+  .layer-item:hover .resource-enter-arrow.is-expanded,
+  .layer-item.is-active .resource-enter-arrow.is-expanded {
+    transform: translateY(1px);
+  }
+
+  .layer-item.is-muted {
+    color: var(--text-secondary);
   }
 
   .layer-rename-input {
@@ -893,6 +1281,21 @@ const styles = `
     color: var(--text-secondary);
   }
 
+  .layer-item.is-grandchild {
+    min-height: 30px;
+    padding-left: 46px;
+    color: var(--text-muted);
+  }
+
+  .layer-item.is-group {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .layer-item.is-layer-target {
+    background: rgba(13, 153, 255, 0.1);
+  }
+
   .empty-layer {
     padding: 4px 12px;
     color: var(--text-muted);
@@ -919,12 +1322,15 @@ const styles = `
     cursor: grabbing;
   }
 
-  body.is-text-tool .canvas-viewport {
+  body.is-text-tool .canvas-viewport,
+  body.is-rectangle-tool .canvas-viewport {
     cursor: crosshair;
   }
 
   body.is-text-tool .hmi-frame,
-  body.is-text-tool .hmi-component-frame {
+  body.is-text-tool .hmi-component-frame,
+  body.is-rectangle-tool .hmi-frame,
+  body.is-rectangle-tool .hmi-component-frame {
     cursor: crosshair;
   }
 
@@ -937,6 +1343,30 @@ const styles = `
     color: #ffd58a;
     font-size: 12px;
     line-height: 1.55;
+  }
+
+  .history-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .history-status {
+    min-width: 48px;
+    color: var(--text-muted);
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .button-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .button-grid .secondary-button {
+    min-height: 32px;
+    padding: 0 8px;
   }
 
   .blocksuite-host {
@@ -964,7 +1394,8 @@ const styles = `
   }
 
   .hmi-frame-layer,
-  .hmi-object-layer {
+  .hmi-object-layer,
+  .system-shell-editor-layer {
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -976,6 +1407,117 @@ const styles = `
 
   .hmi-object-layer {
     z-index: 2;
+  }
+
+  .system-shell-editor-layer {
+    z-index: 4;
+    display: block;
+  }
+
+  .system-shell-editor-layer[hidden] {
+    display: none;
+  }
+
+  .hmi-shell-frame,
+  .hmi-overlay-frame {
+    box-shadow: 0 28px 80px rgba(28, 40, 58, 0.2);
+  }
+
+  .hmi-overlay-frame {
+    overflow: hidden;
+  }
+
+  .hmi-shell-frame-label {
+    position: absolute;
+    left: 0;
+    top: -24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #253048;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 18px;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  .hmi-shell-role-badge {
+    min-height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(13, 153, 255, 0.12);
+    color: #0a6fb8;
+    font-size: 10px;
+  }
+
+  .hmi-shell-frame .hmi-component-frame {
+    position: absolute;
+  }
+
+  .hmi-shell-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgba(37, 48, 72, 0.48);
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .shell-inline-html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .shell-inline-html > [data-shell-role] {
+    width: 100%;
+    height: 100%;
+  }
+
+  .system-shell-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    color: #3b4352;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .system-shell-editor-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: rgba(13, 153, 255, 0.12);
+    color: #0a6fb8;
+    font-size: 11px;
+  }
+
+  .system-shell-resource-frame {
+    width: 100%;
+    height: var(--shell-resource-height, 44px);
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid rgba(30, 36, 52, 0.16);
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 28px 80px rgba(28, 40, 58, 0.2);
+  }
+
+  .system-shell-resource-frame > [data-shell-role="status-bar"] {
+    width: 100%;
+    height: 100%;
+  }
+
+  .system-shell-editor-note {
+    margin: 12px 0 0;
+    color: #657082;
+    font-size: 12px;
+    line-height: 1.5;
   }
 
   .hmi-frame {
@@ -992,14 +1534,16 @@ const styles = `
   .hmi-frame-label {
     position: absolute;
     left: 0;
-    top: -24px;
+    top: calc(-24px * var(--canvas-label-scale, 1));
     color: #253048;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
-    line-height: 18px;
+    line-height: 16px;
     white-space: nowrap;
     pointer-events: auto;
     cursor: move;
+    transform: scale(var(--canvas-label-scale, 1));
+    transform-origin: left bottom;
   }
 
   .hmi-component-frame {
@@ -1058,6 +1602,14 @@ const styles = `
   .hmi-text-content:empty::before {
     content: attr(data-placeholder);
     color: rgba(17, 24, 39, 0.34);
+  }
+
+  .hmi-rectangle-root {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+    box-sizing: border-box;
   }
 
   .hmi-frame.is-selected,
@@ -1406,6 +1958,11 @@ const styles = `
     box-shadow: 0 24px 56px rgba(0, 0, 0, 0.24);
   }
 
+  body.is-resource-frame-editor .floating-library,
+  body.is-system-shell-editor .floating-library {
+    top: 84px;
+  }
+
   .library-scroll {
     max-height: calc(100vh - 128px);
     overflow: auto;
@@ -1535,6 +2092,16 @@ const styles = `
     font-weight: 800;
   }
 
+  .status-dot.is-muted {
+    background: rgba(168, 173, 186, 0.16);
+    color: var(--text-secondary);
+  }
+
+  .status-dot.is-warning {
+    background: rgba(246, 184, 75, 0.14);
+    color: #ffd58a;
+  }
+
   .library-preview {
     height: 64px;
     padding: 8px;
@@ -1612,6 +2179,10 @@ const styles = `
     background: var(--panel);
     border: 1px solid var(--border-strong);
     box-shadow: 0 28px 80px rgba(0, 0, 0, 0.4);
+  }
+
+  .dialog.is-wide {
+    width: min(1040px, 100%);
   }
 
   .dialog-head {
@@ -1717,6 +2288,440 @@ const styles = `
     line-height: 1.45;
   }
 
+  .color-field-source {
+    display: none;
+  }
+
+  .color-field-shell {
+    display: grid;
+    grid-template-columns: 1fr 72px;
+    min-height: 36px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel-elevated);
+  }
+
+  .color-field-main {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 0 8px;
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .color-field-main:focus-visible,
+  .color-field-opacity:focus-visible,
+  .color-popover button:focus-visible,
+  .color-popover input:focus-visible {
+    outline: 2px solid rgba(13, 153, 255, 0.72);
+    outline-offset: 2px;
+  }
+
+  .color-field-swatch,
+  .color-popover-swatch,
+  .color-library-swatch {
+    background:
+      linear-gradient(45deg, rgba(255, 255, 255, 0.9) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255, 255, 255, 0.9) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.9) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.9) 75%),
+      #9aa0ab;
+    background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+    background-size: 12px 12px;
+  }
+
+  .color-field-swatch {
+    width: 18px;
+    height: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 5px;
+  }
+
+  .color-field-swatch-fill,
+  .color-popover-swatch-fill,
+  .color-library-swatch-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+  }
+
+  .color-field-value {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .color-field-opacity {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    padding: 0 8px;
+    text-align: right;
+  }
+
+  .color-popover {
+    position: fixed;
+    z-index: 80;
+    width: min(420px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 18px;
+    background: rgba(37, 38, 44, 0.98);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+    color: var(--text);
+  }
+
+  .color-popover-head,
+  .color-popover-modebar,
+  .color-popover-library-head {
+    display: flex;
+    align-items: center;
+  }
+
+  .color-popover-head {
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .color-popover-tabs {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .color-popover-tab {
+    min-height: 36px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0 12px;
+    font-size: 17px;
+    font-weight: 800;
+  }
+
+  .color-popover-tab.is-active {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+  }
+
+  .color-popover-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .color-popover-icon-button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    font-size: 24px;
+    line-height: 1;
+  }
+
+  .color-popover-modebar {
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .color-mode-icons,
+  .color-mode-options {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .color-mode-icon {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  .color-mode-icon.is-active {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .color-popover-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 14px 14px;
+  }
+
+  .color-sv-plane {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.42;
+    overflow: hidden;
+    border-radius: 8px;
+    background:
+      linear-gradient(to top, #000, transparent),
+      linear-gradient(to right, #fff, hsl(var(--picker-hue, 0) 100% 50%));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    cursor: crosshair;
+  }
+
+  .color-sv-handle {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .color-slider-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+
+  .color-eyedropper {
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    color: var(--text);
+    font-size: 18px;
+  }
+
+  .color-sliders {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .color-range {
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    appearance: none;
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  .color-range::-webkit-slider-runnable-track {
+    height: 18px;
+    border-radius: 999px;
+    background: inherit;
+  }
+
+  .color-range::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -2px;
+    appearance: none;
+    border: 3px solid #ffffff;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.44);
+  }
+
+  .color-hue-range {
+    background: linear-gradient(90deg, #ff2d2d, #ffd400, #00db5a, #00d7ff, #2d50ff, #ff38d1, #ff2d2d);
+  }
+
+  .color-alpha-range {
+    background:
+      linear-gradient(90deg, var(--alpha-from), var(--alpha-to)),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.8) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255, 255, 255, 0.8) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.8) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.8) 75%),
+      #8e929c;
+    background-position: 0 0, 0 0, 0 9px, 9px -9px, -9px 0;
+    background-size: auto, 18px 18px, 18px 18px, 18px 18px, 18px 18px;
+  }
+
+  .color-popover-inputs {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr) 108px;
+    gap: 10px;
+  }
+
+  .color-popover-select,
+  .color-popover-input {
+    height: 38px;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel-elevated);
+    color: var(--text);
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .color-popover-input.with-suffix {
+    padding-right: 30px;
+  }
+
+  .color-opacity-wrap {
+    position: relative;
+    min-width: 0;
+  }
+
+  .color-opacity-wrap::after {
+    content: "%";
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    color: var(--text-secondary);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .color-popover-library {
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .color-popover-library-head {
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .color-library-title {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  .color-library-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 8px;
+  }
+
+  .color-library-swatch {
+    width: 28px;
+    height: 28px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 7px;
+  }
+
+  .popup-manager-grid {
+    display: grid;
+    grid-template-columns: minmax(180px, 0.8fr) minmax(280px, 1.2fr) minmax(320px, 1.4fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  .popup-manager-column {
+    min-width: 0;
+  }
+
+  .popup-module-list,
+  .popup-list,
+  .current-popup-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .popup-module-chip,
+  .popup-row {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text);
+    text-align: left;
+  }
+
+  .popup-module-chip {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .popup-module-chip.is-active,
+  .popup-row.is-active {
+    border-color: rgba(13, 153, 255, 0.62);
+    background: rgba(13, 153, 255, 0.18);
+  }
+
+  .popup-row {
+    padding: 10px;
+  }
+
+  .popup-row-title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .popup-row-name {
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+
+  .popup-row-meta {
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .popup-row-buttons {
+    margin-top: 8px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .current-popup-list {
+    margin-top: 8px;
+  }
+
+  .current-popup-empty {
+    min-height: 64px;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 12px;
+    color: var(--text-secondary);
+    text-align: center;
+    line-height: 1.5;
+  }
+
   .option-editor-list {
     display: flex;
     flex-direction: column;
@@ -1769,15 +2774,29 @@ const editorShellMarkup = `
       <div class="left-content">
         <section class="section-card">
           <div class="section-head">
-            <div class="section-title">Pages</div>
-            <button class="icon-button" id="addPageButton" type="button" aria-label="新增页面">+</button>
+            <div class="section-title">System Shell</div>
           </div>
-          <div class="page-list" id="pageRows"></div>
+          <div class="layer-list" id="systemShellRows"></div>
         </section>
 
         <section class="section-card">
           <div class="section-head">
-            <div class="section-title">Frames</div>
+            <div class="section-title">Overlay</div>
+          </div>
+          <div class="layer-list" id="overlayRows"></div>
+        </section>
+
+        <section class="section-card app-content-section">
+          <div class="section-head">
+            <div class="section-title">App Content</div>
+          </div>
+          <div class="layer-section-label">
+            <span>Pages</span>
+            <button class="icon-button" id="addPageButton" type="button" aria-label="新增页面">+</button>
+          </div>
+          <div class="page-list" id="pageRows"></div>
+          <div class="layer-section-label">
+            <span>Frames</span>
             <button class="icon-button" id="addFrameInlineButton" type="button" aria-label="新建 Frame">+</button>
           </div>
           <div class="layer-list" id="layerRows">
@@ -1810,6 +2829,7 @@ const editorShellMarkup = `
         <div class="hmi-workspace" id="hmiWorkspace">
           <div class="hmi-frame-layer" id="hmiFrameLayer"></div>
           <div class="hmi-object-layer" id="hmiObjectLayer"></div>
+          <div class="system-shell-editor-layer" id="systemShellEditorLayer" hidden></div>
         </div>
         <div class="snap-guide is-vertical" id="snapGuideX"></div>
         <div class="snap-guide is-horizontal" id="snapGuideY"></div>
@@ -1825,6 +2845,12 @@ const editorShellMarkup = `
         <p class="panel-title">Design</p>
         <div class="document-nav">
           <span class="collab-pill" id="collabStatus"><span class="collab-dot"></span><span>本地</span></span>
+          <div class="history-controls" aria-label="历史操作">
+            <button class="pill" id="undoButton" type="button">撤销</button>
+            <button class="pill" id="redoButton" type="button">重做</button>
+            <span class="history-status" id="historyStatus">0 / 0</span>
+          </div>
+          <button class="pill" id="openPopupLibraryButton" type="button">Popups</button>
           <button class="pill" id="previewButton" type="button">预览</button>
         </div>
       </div>
@@ -1864,6 +2890,16 @@ const editorShellMarkup = `
       </div>
     </div>
 
+    <div class="modal-backdrop" id="popupLibraryDialog" aria-hidden="true">
+      <div class="dialog is-wide" role="dialog" aria-modal="true" aria-labelledby="popupLibraryDialogTitle">
+        <div class="dialog-head">
+          <h2 class="dialog-title" id="popupLibraryDialogTitle">弹窗库 / Popups</h2>
+          <button class="icon-button" id="closePopupLibraryDialog" type="button" aria-label="关闭">×</button>
+        </div>
+        <div id="popupLibraryDialogBody"></div>
+      </div>
+    </div>
+
     <div class="modal-backdrop" id="prototypeInteractionDialog" aria-hidden="true">
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="prototypeInteractionDialogTitle">
         <div class="dialog-head">
@@ -1877,7 +2913,14 @@ const editorShellMarkup = `
               <option value="click">点击</option>
             </select>
           </label>
-          <div class="field-row">
+          <label class="field">
+            <span class="field-label">目标类型</span>
+            <select class="field-select" id="prototypeInteractionAction">
+              <option value="jumpFrame">跳转 Frame</option>
+              <option value="openPopup">打开弹窗</option>
+            </select>
+          </label>
+          <div class="field-row" id="prototypeJumpTargetGroup">
             <label class="field">
               <span class="field-label">选择跳转页面</span>
               <select class="field-select" id="prototypeInteractionPage"></select>
@@ -1887,7 +2930,27 @@ const editorShellMarkup = `
               <select class="field-select" id="prototypeInteractionFrame"></select>
             </label>
           </div>
-          <p class="hint">预览模式下点击该选项时，会跳转到所选页面中的指定 Frame。</p>
+          <div class="stack" id="prototypePopupTargetGroup" hidden>
+            <div class="field-row">
+              <label class="field">
+                <span class="field-label">弹窗范围</span>
+                <select class="field-select" id="prototypePopupFilterScope">
+                  <option value="current">当前 Frame 模块</option>
+                  <option value="all">全部弹窗</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">搜索弹窗</span>
+                <input class="field-input" id="prototypePopupSearch" placeholder="名称、标题、按钮" />
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">选择弹窗</span>
+              <select class="field-select" id="prototypeInteractionPopup"></select>
+            </label>
+            <p class="hint" id="prototypePopupFilterHint"></p>
+          </div>
+          <p class="hint" id="prototypeInteractionHint">预览模式下点击该选项时，会跳转到所选页面中的指定 Frame。</p>
           <button class="primary-button" id="savePrototypeInteractionButton" type="button">保存交互</button>
           <button class="secondary-button" id="clearPrototypeInteractionButton" type="button">清除该选项交互</button>
         </div>
@@ -1964,6 +3027,606 @@ function normalizeCanvasBackground(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : DEFAULT_CANVAS_BACKGROUND
 }
 
+function clonePopupModules(source: PopupModule[]) {
+  return source.map((module) => ({ ...module }))
+}
+
+function cloneSystemShellItems(source: SystemShellItem[]) {
+  return source.map((item) => ({ ...item }))
+}
+
+function cloneOverlayResources(source: OverlayResource[]) {
+  return source.map((item) => ({ ...item }))
+}
+
+function cloneOverlayFrames(source: HmiOverlayFrame[]) {
+  return JSON.parse(JSON.stringify(source)) as HmiOverlayFrame[]
+}
+
+function normalizeSystemShellItemKind(value: unknown): SystemShellItemKind {
+  if (
+    value === 'dock' ||
+    value === 'globalBack' ||
+    value === 'globalHome' ||
+    value === 'shortcut' ||
+    value === 'custom'
+  ) {
+    return value
+  }
+  return 'statusBar'
+}
+
+function normalizeSystemShellVisibility(value: unknown): SystemShellVisibility {
+  if (value === 'perFrame' || value === 'hidden') return value
+  return 'always'
+}
+
+function normalizeOverlayResourceKind(value: unknown): OverlayResourceKind {
+  if (value === 'toast' || value === 'notification' || value === 'quickControls' || value === 'custom') {
+    return value
+  }
+  return 'popupLibrary'
+}
+
+function normalizeOverlayOpenAnimation(value: unknown): HmiOverlayOpenAnimation {
+  return value === 'fade' ? 'fade' : 'follow-drag'
+}
+
+function normalizeSystemShellItems(value: unknown) {
+  const itemMap = new Map<string, SystemShellItem>()
+
+  DEFAULT_SYSTEM_SHELL_ITEMS.forEach((item) => {
+    itemMap.set(item.id, { ...item })
+  })
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      if (!item || typeof item !== 'object') return
+      const candidate = item as Partial<SystemShellItem>
+      const id =
+        typeof candidate.id === 'string' && candidate.id.trim()
+          ? candidate.id.trim()
+          : crypto.randomUUID()
+
+      itemMap.set(id, {
+        id,
+        name:
+          typeof candidate.name === 'string' && candidate.name.trim()
+            ? candidate.name.trim()
+            : `System Shell ${index + 1}`,
+        kind: normalizeSystemShellItemKind(candidate.kind),
+        order: Number.isFinite(Number(candidate.order)) ? Number(candidate.order) : index * 10 + 10,
+        enabled: candidate.enabled !== false,
+        visibility: normalizeSystemShellVisibility(candidate.visibility),
+        note: typeof candidate.note === 'string' ? candidate.note : '',
+      })
+    })
+  }
+
+  return Array.from(itemMap.values()).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+}
+
+function statusBarBuiltinDefinition() {
+  return builtinComponentDefinitions.find((definition) => definition.id === SYSTEM_STATUS_BAR_COMPONENT_ID && definition.kind === 'htmlComponent') ?? null
+}
+
+function bottomDockBuiltinDefinition() {
+  return builtinComponentDefinitions.find((definition) => definition.id === SYSTEM_BOTTOM_DOCK_COMPONENT_ID && definition.kind === 'htmlComponent') ?? null
+}
+
+function shellBuiltinDefinition(role: HmiShellRole) {
+  return role === 'bottomDock' ? bottomDockBuiltinDefinition() : statusBarBuiltinDefinition()
+}
+
+function shellBuiltinComponentId(role: HmiShellRole) {
+  return role === 'bottomDock' ? SYSTEM_BOTTOM_DOCK_COMPONENT_ID : SYSTEM_STATUS_BAR_COMPONENT_ID
+}
+
+function shellRoleLabel(role: HmiShellRole) {
+  return role === 'bottomDock' ? '底部 Dock' : '状态栏'
+}
+
+function normalizeShellRole(value: unknown): HmiShellRole {
+  return value === 'bottomDock' ? 'bottomDock' : 'statusBar'
+}
+
+function normalizeOverlayResourceId(value: unknown) {
+  const id = typeof value === 'string' ? value.trim() : ''
+  if (!id || id === LEGACY_QUICK_CONTROLS_OVERLAY_ID) return OVERLAY_QUICK_PANEL_COMPONENT_ID
+  return id
+}
+
+function quickPanelBuiltinDefinition() {
+  return builtinComponentDefinitions.find(
+    (definition) => definition.id === OVERLAY_QUICK_PANEL_COMPONENT_ID && definition.kind === 'htmlComponent'
+  ) ?? null
+}
+
+function overlayAnimationDefaultsFromDefinition() {
+  const fallback = {
+    openAnimation: 'follow-drag' as HmiOverlayOpenAnimation,
+    maskColor: 'rgba(7, 10, 16, 0.48)',
+    backdropBlur: '12px',
+    animationDuration: 180,
+  }
+  const definition = quickPanelBuiltinDefinition()
+  if (!definition?.html) return fallback
+
+  const template = document.createElement('template')
+  template.innerHTML = definition.html
+  const source = template.content.querySelector<HTMLElement>('[data-overlay-role="quick-control-panel"]')
+  if (!source) return fallback
+
+  return {
+    openAnimation: normalizeOverlayOpenAnimation(source.dataset.overlayOpenAnimation),
+    maskColor: source.dataset.overlayMaskColor?.trim() || fallback.maskColor,
+    backdropBlur: source.dataset.overlayBackdropBlur?.trim() || fallback.backdropBlur,
+    animationDuration: Math.min(Math.max(Number(source.dataset.overlayAnimationDuration) || fallback.animationDuration, 60), 1200),
+  }
+}
+
+function defaultQuickControlsOverlayId() {
+  return OVERLAY_QUICK_PANEL_COMPONENT_ID
+}
+
+function statusBarGestureDefaults() {
+  const fallback = {
+    trigger: 'swipeDown' as HmiShellContainerTrigger,
+    overlayId: defaultQuickControlsOverlayId(),
+    threshold: 36,
+    enabled: true,
+  }
+  const definition = statusBarBuiltinDefinition()
+  if (!definition?.html) return fallback
+
+  const template = document.createElement('template')
+  template.innerHTML = definition.html
+  const source = template.content.querySelector<HTMLElement>('[data-shell-role="status-bar"]')
+  if (!source) return fallback
+
+  const gesture = source.dataset.shellGesture
+  const action = source.dataset.gestureAction
+  const trigger: HmiShellContainerTrigger = gesture === 'swipe-down' ? 'swipeDown' : fallback.trigger
+  const threshold = Math.min(Math.max(Number(source.dataset.gestureThreshold) || fallback.threshold, 12), 180)
+  const overlayId = normalizeOverlayResourceId(source.dataset.overlayTarget || fallback.overlayId)
+
+  return {
+    trigger,
+    overlayId,
+    threshold,
+    enabled: !action || action === 'open-overlay',
+  }
+}
+
+function normalizeShellContainerTrigger(value: unknown): HmiShellContainerTrigger {
+  return value === 'swipeDown' ? 'swipeDown' : 'dragDown'
+}
+
+function defaultShellContainerInteraction(role: HmiShellRole): HmiShellContainerInteraction | null {
+  if (role !== 'statusBar') return null
+  const gestureDefaults = statusBarGestureDefaults()
+
+  return {
+    trigger: gestureDefaults.trigger,
+    action: 'openOverlay',
+    overlayId: gestureDefaults.overlayId,
+    enabled: gestureDefaults.enabled,
+    threshold: gestureDefaults.threshold,
+  }
+}
+
+function normalizeShellContainerInteraction(value: unknown, role: HmiShellRole): HmiShellContainerInteraction | null {
+  const fallback = defaultShellContainerInteraction(role)
+  if (!value || typeof value !== 'object') return fallback
+
+  const candidate = value as Partial<HmiShellContainerInteraction>
+  if (candidate.action !== 'openOverlay' && !fallback) return null
+  const overlayId =
+    typeof candidate.overlayId === 'string' && candidate.overlayId.trim()
+      ? normalizeOverlayResourceId(candidate.overlayId)
+      : fallback?.overlayId ?? defaultQuickControlsOverlayId()
+
+  return {
+    trigger: normalizeShellContainerTrigger(candidate.trigger),
+    action: 'openOverlay',
+    overlayId,
+    enabled: candidate.enabled !== false,
+    threshold: Math.min(Math.max(Number(candidate.threshold) || fallback?.threshold || DEFAULT_SHELL_DRAG_THRESHOLD, 12), 180),
+  }
+}
+
+function defaultShellFrame(role: HmiShellRole, statusConfig = defaultStatusBarConfig()): HmiShellFrame {
+  const definition = shellBuiltinDefinition(role)
+  const builtinComponentId = shellBuiltinComponentId(role)
+  const width = role === 'statusBar' ? statusConfig.width : definition?.width ?? 960
+  const height = role === 'statusBar' ? statusConfig.height : definition?.height ?? 78
+  const shellId = role === 'statusBar' ? 'shell-status-bar' : 'shell-bottom-dock'
+  const componentId = role === 'statusBar' ? 'shell-status-bar-template' : 'shell-bottom-dock-template'
+  const html = role === 'statusBar' ? statusConfig.html || definition?.html || '' : definition?.html ?? ''
+
+  return {
+    id: shellId,
+    name: shellRoleLabel(role),
+    role,
+    x: 0,
+    y: role === 'statusBar' ? 0 : 462,
+    width,
+    height,
+    fill: 'transparent',
+    enabled: true,
+    builtinComponentId,
+    containerInteraction: defaultShellContainerInteraction(role),
+    components: [
+      {
+        id: componentId,
+        type: 'htmlComponent',
+        name: definition?.name ?? shellRoleLabel(role),
+        frameId: shellId,
+        componentDefId: `builtin:${builtinComponentId}`,
+        html,
+        x: 0,
+        y: role === 'statusBar' ? 0 : 462,
+        width,
+        height,
+        interaction: null,
+      },
+    ],
+  }
+}
+
+function normalizeShellFrame(value: unknown, role: HmiShellRole, statusConfig: HmiStatusBarConfig) {
+  const fallback = defaultShellFrame(role, statusConfig)
+  if (!value || typeof value !== 'object') return fallback
+
+  const candidate = value as Partial<HmiShellFrame>
+  const id = typeof candidate.id === 'string' && candidate.id.trim() ? candidate.id.trim() : fallback.id
+  const width = Math.max(Number(candidate.width) || fallback.width, 120)
+  const height = Math.max(Number(candidate.height) || fallback.height, 32)
+  const shellFrame: HmiShellFrame = {
+    id,
+    name:
+      typeof candidate.name === 'string' && candidate.name.trim()
+        ? candidate.name.trim()
+        : fallback.name,
+    role,
+    x: Number(candidate.x) || fallback.x,
+    y: Number(candidate.y) || fallback.y,
+    width,
+    height,
+    fill: typeof candidate.fill === 'string' && candidate.fill.trim() ? candidate.fill.trim() : fallback.fill,
+    enabled: candidate.enabled !== false,
+    builtinComponentId:
+      typeof candidate.builtinComponentId === 'string' && candidate.builtinComponentId.trim()
+        ? candidate.builtinComponentId.trim()
+        : fallback.builtinComponentId,
+    containerInteraction: normalizeShellContainerInteraction(candidate.containerInteraction, role),
+    components: [],
+  }
+
+  const normalizedComponents = Array.isArray(candidate.components)
+    ? candidate.components
+        .map((component, index) => normalizeComponentInstance(component, index, shellFrame.id))
+        .filter((component): component is HmiComponentInstance => !!component)
+    : []
+
+  shellFrame.components = normalizedComponents.length > 0 ? normalizedComponents : fallback.components
+  shellFrame.components.forEach((component) => {
+    if (!component.frameId) component.frameId = shellFrame.id
+  })
+
+  return shellFrame
+}
+
+function normalizeShellFrames(value: unknown, statusConfig: HmiStatusBarConfig) {
+  const source = Array.isArray(value) ? value : []
+  const byRole = new Map<HmiShellRole, unknown>()
+  source.forEach((item) => {
+    if (!item || typeof item !== 'object') return
+    const role = normalizeShellRole((item as Partial<HmiShellFrame>).role)
+    byRole.set(role, item)
+  })
+
+  return [
+    normalizeShellFrame(byRole.get('statusBar'), 'statusBar', statusConfig),
+    normalizeShellFrame(byRole.get('bottomDock'), 'bottomDock', statusConfig),
+  ]
+}
+
+function defaultStatusBarConfig(): HmiStatusBarConfig {
+  const definition = statusBarBuiltinDefinition()
+
+  return {
+    enabled: true,
+    builtinComponentId: SYSTEM_STATUS_BAR_COMPONENT_ID,
+    html: definition?.html ?? '',
+    width: definition?.width ?? 960,
+    height: definition?.height ?? 44,
+    theme: 'dark',
+    time: '10:28',
+    modeText: '车辆设置',
+    network: '5G',
+    battery: 86,
+  }
+}
+
+function normalizeStatusBarTheme(value: unknown): HmiStatusBarTheme {
+  return value === 'light' ? 'light' : 'dark'
+}
+
+function normalizeStatusBarConfig(value: unknown): HmiStatusBarConfig {
+  const fallback = defaultStatusBarConfig()
+  if (!value || typeof value !== 'object') return fallback
+
+  const candidate = value as Partial<HmiStatusBarConfig>
+  const html = typeof candidate.html === 'string' && candidate.html.trim() ? candidate.html : fallback.html
+  const builtinComponentId =
+    typeof candidate.builtinComponentId === 'string' && candidate.builtinComponentId.trim()
+      ? candidate.builtinComponentId.trim()
+      : fallback.builtinComponentId
+
+  return {
+    enabled: candidate.enabled !== false,
+    builtinComponentId,
+    html,
+    width: Math.max(Number(candidate.width) || fallback.width, 240),
+    height: Math.min(Math.max(Number(candidate.height) || fallback.height, 24), 160),
+    theme: normalizeStatusBarTheme(candidate.theme),
+    time: typeof candidate.time === 'string' && candidate.time.trim() ? candidate.time.trim() : fallback.time,
+    modeText:
+      typeof candidate.modeText === 'string' && candidate.modeText.trim()
+        ? candidate.modeText.trim()
+        : fallback.modeText,
+    network:
+      typeof candidate.network === 'string' && candidate.network.trim()
+        ? candidate.network.trim()
+        : fallback.network,
+    battery: Math.min(Math.max(Number(candidate.battery) || fallback.battery, 0), 100),
+  }
+}
+
+function normalizeSystemShellConfig(value: unknown): HmiSystemShellConfig {
+  const candidate = value && typeof value === 'object' ? (value as Partial<HmiSystemShellConfig>) : {}
+  const statusBar = normalizeStatusBarConfig(candidate.statusBar)
+
+  return {
+    statusBar,
+    shellFrames: normalizeShellFrames(candidate.shellFrames, statusBar),
+  }
+}
+
+function cloneSystemShellConfig(source: HmiSystemShellConfig) {
+  return JSON.parse(JSON.stringify(source)) as HmiSystemShellConfig
+}
+
+function defaultOverlayFrame(resource: OverlayResource): HmiOverlayFrame | null {
+  if (resource.kind !== 'quickControls') return null
+
+  const definition = quickPanelBuiltinDefinition()
+  const defaults = overlayAnimationDefaultsFromDefinition()
+  const width = definition?.width ?? 960
+  const height = definition?.height ?? 540
+  const frameId = `overlay-frame-${resource.id}`
+
+  return {
+    id: frameId,
+    name: resource.name || '快捷控制面板',
+    resourceId: resource.id,
+    x: 0,
+    y: 0,
+    width,
+    height,
+    fill: 'transparent',
+    cornerRadius: 0,
+    enabled: resource.enabled !== false,
+    builtinComponentId: OVERLAY_QUICK_PANEL_COMPONENT_ID,
+    openAnimation: defaults.openAnimation,
+    maskColor: defaults.maskColor,
+    backdropBlur: defaults.backdropBlur,
+    animationDuration: defaults.animationDuration,
+    components: [
+      {
+        id: `${frameId}-template`,
+        type: 'htmlComponent',
+        name: definition?.name ?? resource.name ?? '快捷控制面板',
+        frameId,
+        componentDefId: `builtin:${OVERLAY_QUICK_PANEL_COMPONENT_ID}`,
+        html: definition?.html ?? '',
+        x: 0,
+        y: 0,
+        width,
+        height,
+        interaction: null,
+      },
+    ],
+  }
+}
+
+function normalizeOverlayFrame(value: unknown, resource: OverlayResource) {
+  const fallback = defaultOverlayFrame(resource)
+  if (!fallback) return null
+  if (!value || typeof value !== 'object') return fallback
+
+  const candidate = value as Partial<HmiOverlayFrame>
+  const width = Math.max(Number(candidate.width) || fallback.width, 120)
+  const height = Math.max(Number(candidate.height) || fallback.height, 120)
+  const frameId =
+    typeof candidate.id === 'string' && candidate.id.trim()
+      ? candidate.id.trim()
+      : fallback.id
+  const overlayFrame: HmiOverlayFrame = {
+    id: frameId,
+    name:
+      typeof candidate.name === 'string' && candidate.name.trim()
+        ? candidate.name.trim()
+        : fallback.name,
+    resourceId: normalizeOverlayResourceId(candidate.resourceId || resource.id),
+    x: Number(candidate.x) || fallback.x,
+    y: Number(candidate.y) || fallback.y,
+    width,
+    height,
+    fill: typeof candidate.fill === 'string' && candidate.fill.trim() ? candidate.fill.trim() : fallback.fill,
+    cornerRadius: Math.min(Math.max(Number(candidate.cornerRadius) || fallback.cornerRadius, 0), 80),
+    enabled: candidate.enabled !== false && resource.enabled !== false,
+    builtinComponentId:
+      typeof candidate.builtinComponentId === 'string' && candidate.builtinComponentId.trim()
+        ? candidate.builtinComponentId.trim()
+        : fallback.builtinComponentId,
+    openAnimation: normalizeOverlayOpenAnimation(candidate.openAnimation),
+    maskColor: typeof candidate.maskColor === 'string' && candidate.maskColor.trim() ? candidate.maskColor.trim() : fallback.maskColor,
+    backdropBlur:
+      typeof candidate.backdropBlur === 'string' && candidate.backdropBlur.trim()
+        ? candidate.backdropBlur.trim()
+        : fallback.backdropBlur,
+    animationDuration: Math.min(Math.max(Number(candidate.animationDuration) || fallback.animationDuration, 60), 1200),
+    components: [],
+  }
+
+  const normalizedComponents = Array.isArray(candidate.components)
+    ? candidate.components
+        .map((component, index) => normalizeComponentInstance(component, index, overlayFrame.id))
+        .filter((component): component is HmiComponentInstance => !!component)
+    : []
+
+  overlayFrame.components = normalizedComponents.length > 0 ? normalizedComponents : fallback.components
+  overlayFrame.components.forEach((component) => {
+    if (!component.frameId) component.frameId = overlayFrame.id
+  })
+
+  return overlayFrame
+}
+
+function normalizeOverlayFrames(value: unknown, resources: OverlayResource[]) {
+  const source = Array.isArray(value) ? value : []
+  const byResourceId = new Map<string, unknown>()
+  source.forEach((item) => {
+    if (!item || typeof item !== 'object') return
+    const resourceId = normalizeOverlayResourceId((item as Partial<HmiOverlayFrame>).resourceId)
+    byResourceId.set(resourceId, item)
+  })
+
+  return resources
+    .map((resource) => normalizeOverlayFrame(byResourceId.get(resource.id), resource))
+    .filter((frame): frame is HmiOverlayFrame => !!frame)
+}
+
+function normalizeOverlayResources(value: unknown) {
+  const itemMap = new Map<string, OverlayResource>()
+
+  DEFAULT_OVERLAY_RESOURCES.forEach((item) => {
+    itemMap.set(item.id, { ...item })
+  })
+
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => {
+      if (!item || typeof item !== 'object') return
+      const candidate = item as Partial<OverlayResource>
+      const id =
+        typeof candidate.id === 'string' && candidate.id.trim()
+          ? normalizeOverlayResourceId(candidate.id)
+          : crypto.randomUUID()
+
+      itemMap.set(id, {
+        id,
+        name:
+          typeof candidate.name === 'string' && candidate.name.trim()
+            ? candidate.name.trim()
+            : `Overlay ${index + 1}`,
+        kind: normalizeOverlayResourceKind(candidate.kind),
+        order: Number.isFinite(Number(candidate.order)) ? Number(candidate.order) : index * 10 + 10,
+        enabled: candidate.enabled !== false,
+        note: typeof candidate.note === 'string' ? candidate.note : '',
+      })
+    })
+  }
+
+  return Array.from(itemMap.values()).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+}
+
+function normalizePopupReviewStatus(value: unknown): PopupReviewStatus {
+  if (value === 'todo' || value === 'checked') return value
+  return 'draft'
+}
+
+function normalizePopupCrop(value: unknown): PopupCrop | null {
+  if (!value || typeof value !== 'object') return null
+  const candidate = value as Partial<PopupCrop>
+  const crop = {
+    x: Math.max(Number(candidate.x) || 0, 0),
+    y: Math.max(Number(candidate.y) || 0, 0),
+    width: Math.max(Number(candidate.width) || 0, 0),
+    height: Math.max(Number(candidate.height) || 0, 0),
+  }
+
+  return crop.width > 0 && crop.height > 0 ? crop : null
+}
+
+function normalizePopupModules(value: unknown) {
+  const moduleMap = new Map<string, PopupModule>()
+
+  DEFAULT_POPUP_MODULES.forEach((module) => {
+    moduleMap.set(module.id, { ...module })
+  })
+
+  if (Array.isArray(value)) {
+    value.forEach((module, index) => {
+      if (!module || typeof module !== 'object') return
+      const candidate = module as Partial<PopupModule>
+      const id =
+        typeof candidate.id === 'string' && candidate.id.trim()
+          ? candidate.id.trim()
+          : crypto.randomUUID()
+      const name =
+        typeof candidate.name === 'string' && candidate.name.trim()
+          ? candidate.name.trim()
+          : `模块 ${index + 1}`
+      const order = Number.isFinite(Number(candidate.order))
+        ? Number(candidate.order)
+        : DEFAULT_POPUP_MODULES.length * 10 + index * 10
+
+      moduleMap.set(id, { id, name, order })
+    })
+  }
+
+  return Array.from(moduleMap.values()).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+}
+
+function normalizePopupDefinitions(value: unknown, modules: PopupModule[]) {
+  if (!Array.isArray(value)) return []
+  const moduleIds = new Set(modules.map((module) => module.id))
+  const fallbackModuleId = modules[0]?.id ?? ''
+
+  return value.map((popup, index) => {
+    const candidate = popup && typeof popup === 'object' ? (popup as Partial<PopupDefinition>) : {}
+    const moduleId =
+      typeof candidate.moduleId === 'string' && moduleIds.has(candidate.moduleId)
+        ? candidate.moduleId
+        : fallbackModuleId
+
+    return {
+      id: typeof candidate.id === 'string' && candidate.id ? candidate.id : crypto.randomUUID(),
+      moduleId,
+      name:
+        typeof candidate.name === 'string' && candidate.name.trim()
+          ? candidate.name.trim()
+          : `弹窗 ${index + 1}`,
+      type:
+        typeof candidate.type === 'string' && candidate.type.trim()
+          ? candidate.type.trim()
+          : 'system',
+      title: typeof candidate.title === 'string' ? candidate.title : '',
+      content: typeof candidate.content === 'string' ? candidate.content : '',
+      primaryButton: typeof candidate.primaryButton === 'string' ? candidate.primaryButton : '',
+      secondaryButton: typeof candidate.secondaryButton === 'string' ? candidate.secondaryButton : '',
+      width: Math.max(Number(candidate.width) || 360, 120),
+      height: Math.max(Number(candidate.height) || 220, 96),
+      sourceImage: typeof candidate.sourceImage === 'string' ? candidate.sourceImage : '',
+      crop: normalizePopupCrop(candidate.crop),
+      reviewStatus: normalizePopupReviewStatus(candidate.reviewStatus),
+      note: typeof candidate.note === 'string' ? candidate.note : '',
+    } satisfies PopupDefinition
+  })
+}
+
 function createDefaultPage(name = 'Page 1'): HmiPageInstance {
   return {
     id: crypto.randomUUID(),
@@ -1976,19 +3639,45 @@ function createDefaultPage(name = 'Page 1'): HmiPageInstance {
 function normalizePrototypeInteraction(value: unknown): HmiSegmentedOptionInteraction {
   if (!value || typeof value !== 'object') return null
 
-  const candidate = value as Partial<HmiPrototypeInteraction>
-  if (
-    candidate.trigger !== 'click' ||
-    typeof candidate.pageId !== 'string' ||
-    typeof candidate.frameId !== 'string' ||
-    !candidate.pageId ||
-    !candidate.frameId
-  ) {
+  const candidate = value as {
+    trigger?: unknown
+    action?: unknown
+    pageId?: unknown
+    frameId?: unknown
+    popupId?: unknown
+    overlayId?: unknown
+  }
+  if (candidate.trigger !== 'click') {
+    return null
+  }
+
+  if (candidate.action === 'openOverlay') {
+    if (typeof candidate.overlayId !== 'string' || !candidate.overlayId) return null
+
+    return {
+      trigger: 'click',
+      action: 'openOverlay',
+      overlayId: normalizeOverlayResourceId(candidate.overlayId),
+    }
+  }
+
+  if (candidate.action === 'openPopup') {
+    if (typeof candidate.popupId !== 'string' || !candidate.popupId) return null
+
+    return {
+      trigger: 'click',
+      action: 'openPopup',
+      popupId: candidate.popupId,
+    }
+  }
+
+  if (typeof candidate.pageId !== 'string' || typeof candidate.frameId !== 'string' || !candidate.pageId || !candidate.frameId) {
     return null
   }
 
   return {
     trigger: 'click',
+    action: 'jumpFrame',
     pageId: candidate.pageId,
     frameId: candidate.frameId,
   }
@@ -2083,13 +3772,157 @@ function normalizeTextComponent(instance: HmiTextComponentInstance) {
   return instance
 }
 
+function normalizeRectangleComponent(instance: HmiRectangleComponentInstance) {
+  instance.fillColor =
+    typeof instance.fillColor === 'string' && instance.fillColor.trim()
+      ? instance.fillColor.trim()
+      : DEFAULT_RECTANGLE_FILL
+  instance.stroke =
+    typeof instance.stroke === 'string' && instance.stroke.trim()
+      ? instance.stroke.trim()
+      : DEFAULT_RECTANGLE_STROKE
+  instance.strokeWidth = Math.min(Math.max(Number(instance.strokeWidth) || 0, 0), 80)
+  instance.cornerRadius = Math.min(Math.max(Number(instance.cornerRadius) || 0, 0), 999)
+  const opacity = Number(instance.opacity)
+  instance.opacity = Number.isFinite(opacity) ? Math.min(Math.max(opacity, 0), 1) : 1
+  return instance
+}
+
+function normalizeComponentInstance(
+  value: unknown,
+  index: number,
+  fallbackFrameId: string | null = null
+): HmiComponentInstance | null {
+  if (!value || typeof value !== 'object') return null
+
+  const candidate = value as Partial<HmiComponentInstance>
+  const isRectangleCandidate = candidate.type === 'rectangle'
+  const base = {
+    id: typeof candidate.id === 'string' && candidate.id ? candidate.id : crypto.randomUUID(),
+    name:
+      typeof candidate.name === 'string' && candidate.name.trim()
+        ? candidate.name.trim()
+        : `组件 ${index + 1}`,
+    frameId:
+      typeof candidate.frameId === 'string'
+        ? candidate.frameId
+        : fallbackFrameId,
+    x: Number(candidate.x) || 0,
+    y: Number(candidate.y) || 0,
+    width: Math.max(
+      Number(candidate.width) || (isRectangleCandidate ? DEFAULT_RECTANGLE_SIZE : 120),
+      isRectangleCandidate ? MIN_RECTANGLE_SIZE : 40
+    ),
+    height: Math.max(
+      Number(candidate.height) || (isRectangleCandidate ? DEFAULT_RECTANGLE_SIZE : 44),
+      isRectangleCandidate ? MIN_RECTANGLE_SIZE : 32
+    ),
+    groupId:
+      typeof candidate.groupId === 'string' && candidate.groupId.trim()
+        ? candidate.groupId.trim()
+        : undefined,
+    groupName:
+      typeof candidate.groupName === 'string' && candidate.groupName.trim()
+        ? candidate.groupName.trim()
+        : undefined,
+    interaction: normalizePrototypeInteraction(candidate.interaction),
+  }
+
+  if (candidate.type === 'segmentedControl' && Array.isArray(candidate.options)) {
+    const instance: HmiSegmentedComponentInstance = {
+      ...base,
+      type: 'segmentedControl',
+      name: base.name === `组件 ${index + 1}` ? `分段选择器 ${index + 1}` : base.name,
+      selectedIndex: Math.min(Math.max(Number(candidate.selectedIndex) || 0, 0), candidate.options.length - 1),
+      options: candidate.options.map((option) => String(option || '') || '选项').slice(0, 8),
+      optionInteractions: Array.isArray(candidate.optionInteractions)
+        ? candidate.optionInteractions.map(normalizePrototypeInteraction)
+        : [],
+    }
+    normalizeSegmentedInteractions(instance)
+    return instance
+  }
+
+  if (candidate.type === 'text') {
+    return normalizeTextComponent({
+      ...base,
+      type: 'text',
+      name: base.name === `组件 ${index + 1}` ? `文本 ${index + 1}` : base.name,
+      text: typeof candidate.text === 'string' ? candidate.text : '文本',
+      fontFamily:
+        typeof candidate.fontFamily === 'string' && candidate.fontFamily.trim()
+          ? candidate.fontFamily.trim()
+          : DEFAULT_TEXT_FONT_FAMILY,
+      fontSize: Number(candidate.fontSize) || 24,
+      fontWeight: Number(candidate.fontWeight) || 400,
+      color:
+        typeof candidate.color === 'string' && candidate.color.trim()
+          ? candidate.color.trim()
+          : DEFAULT_TEXT_COLOR,
+      textAlign: normalizeTextAlign(candidate.textAlign),
+      lineHeight: Number(candidate.lineHeight) || 1.35,
+      letterSpacing: Number(candidate.letterSpacing) || 0,
+      textResizeMode: normalizeTextResizeMode(candidate.textResizeMode),
+    })
+  }
+
+  if (candidate.type === 'rectangle') {
+    const rectangleCandidate = candidate as Partial<HmiRectangleComponentInstance> & { fill?: string }
+    return normalizeRectangleComponent({
+      ...base,
+      type: 'rectangle',
+      name: base.name === `组件 ${index + 1}` ? `矩形 ${index + 1}` : base.name,
+      fillColor:
+        typeof rectangleCandidate.fillColor === 'string' && rectangleCandidate.fillColor.trim()
+          ? rectangleCandidate.fillColor.trim()
+          : typeof rectangleCandidate.fill === 'string' && rectangleCandidate.fill.trim()
+            ? rectangleCandidate.fill.trim()
+            : DEFAULT_RECTANGLE_FILL,
+      stroke:
+        typeof rectangleCandidate.stroke === 'string' && rectangleCandidate.stroke.trim()
+          ? rectangleCandidate.stroke.trim()
+          : DEFAULT_RECTANGLE_STROKE,
+      strokeWidth: Number(rectangleCandidate.strokeWidth) || 0,
+      cornerRadius: Number(rectangleCandidate.cornerRadius) || 0,
+      opacity: typeof rectangleCandidate.opacity === 'number' ? rectangleCandidate.opacity : 1,
+    })
+  }
+
+  if (candidate.type === 'htmlComponent') {
+    return {
+      ...base,
+      type: 'htmlComponent',
+      name: base.name === `组件 ${index + 1}` ? `HTML 组件 ${index + 1}` : base.name,
+      componentDefId:
+        typeof candidate.componentDefId === 'string' && candidate.componentDefId
+          ? candidate.componentDefId
+          : crypto.randomUUID(),
+      html: typeof candidate.html === 'string' ? candidate.html : '',
+    }
+  }
+
+  return null
+}
+
 function cleanPagePrototypeInteractions(pageId: string) {
   pages.forEach((page) => {
     page.components.forEach((component) => {
       if (component.type !== 'segmentedControl' || !Array.isArray(component.optionInteractions)) return
 
       component.optionInteractions = component.optionInteractions.map((interaction) =>
-        interaction?.pageId === pageId ? null : interaction
+        interaction?.action === 'jumpFrame' && interaction.pageId === pageId ? null : interaction
+      )
+    })
+  })
+}
+
+function cleanPopupPrototypeInteractions(popupId: string) {
+  pages.forEach((page) => {
+    page.components.forEach((component) => {
+      if (component.type !== 'segmentedControl' || !Array.isArray(component.optionInteractions)) return
+
+      component.optionInteractions = component.optionInteractions.map((interaction) =>
+        interaction?.action === 'openPopup' && interaction.popupId === popupId ? null : interaction
       )
     })
   })
@@ -2097,8 +3930,62 @@ function cleanPagePrototypeInteractions(pageId: string) {
 
 function isValidPrototypeInteraction(interaction: HmiSegmentedOptionInteraction) {
   if (!interaction) return false
+  if (interaction.action === 'openOverlay') {
+    const overlayId = normalizeOverlayResourceId(interaction.overlayId)
+    return overlayResources.some((resource) => resource.id === overlayId && resource.enabled)
+  }
+  if (interaction.action === 'openPopup') {
+    return popupDefinitions.some((popup) => popup.id === interaction.popupId)
+  }
   const page = pages.find((item) => item.id === interaction.pageId)
   return !!page?.frames.some((frame) => frame.id === interaction.frameId)
+}
+
+function prototypeInteractionAttributes(interaction: HmiPrototypeInteraction | null | undefined) {
+  const normalized = normalizePrototypeInteraction(interaction)
+  if (!isValidPrototypeInteraction(normalized) || !normalized) return ''
+
+  let attrs = ` data-prototype-trigger="${normalized.trigger}" data-prototype-action="${normalized.action}"`
+  if (normalized.action === 'jumpFrame') {
+    attrs += ` data-jump-page-id="${escapeHtml(normalized.pageId)}" data-jump-frame-id="${escapeHtml(normalized.frameId)}"`
+  } else if (normalized.action === 'openPopup') {
+    attrs += ` data-open-popup-id="${escapeHtml(normalized.popupId)}"`
+  } else {
+    attrs += ` data-open-overlay-id="${escapeHtml(normalized.overlayId)}"`
+  }
+  return attrs
+}
+
+function applyStatusBarGestureAttributes(source: HTMLElement | null, interaction: HmiShellContainerInteraction | null | undefined) {
+  if (!source) return
+
+  const normalized = normalizeShellContainerInteraction(interaction, 'statusBar')
+  if (!normalized?.enabled || normalized.action !== 'openOverlay') return
+
+  const overlayId = normalizeOverlayResourceId(normalized.overlayId)
+  source.setAttribute('data-shell-gesture', normalized.trigger === 'swipeDown' ? 'swipe-down' : 'drag-down')
+  source.setAttribute('data-gesture-action', 'open-overlay')
+  source.setAttribute('data-overlay-target', overlayId)
+  source.setAttribute('data-gesture-threshold', String(Math.round(normalized.threshold)))
+}
+
+function shellContainerInteractionAttributes(shellFrame: HmiShellFrame) {
+  const interaction = normalizeShellContainerInteraction(shellFrame.containerInteraction, shellFrame.role)
+  if (!interaction?.enabled || interaction.action !== 'openOverlay') return ''
+  const overlayId = normalizeOverlayResourceId(interaction.overlayId)
+  if (!overlayResources.some((resource) => resource.id === overlayId && resource.enabled)) return ''
+  const shellGesture = interaction.trigger === 'swipeDown' ? 'swipe-down' : 'drag-down'
+
+  return [
+    `data-shell-container-trigger="${interaction.trigger}"`,
+    'data-shell-container-action="openOverlay"',
+    `data-open-overlay-id="${escapeHtml(overlayId)}"`,
+    `data-shell-drag-threshold="${Math.round(interaction.threshold)}"`,
+    `data-shell-gesture="${shellGesture}"`,
+    'data-gesture-action="open-overlay"',
+    `data-overlay-target="${escapeHtml(overlayId)}"`,
+    `data-gesture-threshold="${Math.round(interaction.threshold)}"`,
+  ].join(' ')
 }
 
 function createBlankDocument(name = `HMI Layers ${savedDocuments.length + 1}`): HmiSavedDocument {
@@ -2112,6 +3999,9 @@ function createBlankDocument(name = `HMI Layers ${savedDocuments.length + 1}`): 
     updatedAt: now,
     activePageId: page.id,
     pages: [page],
+    pageViewStates: {
+      [page.id]: { ...DEFAULT_CANVAS_VIEW_STATE },
+    },
     canvasScale: 1,
     canvasPanX: 0,
     canvasPanY: 0,
@@ -2119,11 +4009,118 @@ function createBlankDocument(name = `HMI Layers ${savedDocuments.length + 1}`): 
     nextComponentIndex: 1,
     nextFrameIndex: 1,
     nextPageIndex: 2,
+    popupModules: clonePopupModules(DEFAULT_POPUP_MODULES),
+    popupDefinitions: [],
+    systemShellItems: cloneSystemShellItems(DEFAULT_SYSTEM_SHELL_ITEMS),
+    systemShell: normalizeSystemShellConfig(undefined),
+    overlayResources: cloneOverlayResources(DEFAULT_OVERLAY_RESOURCES),
+    overlayFrames: normalizeOverlayFrames(undefined, DEFAULT_OVERLAY_RESOURCES),
   }
 }
 
 function clonePages(sourcePages: HmiPageInstance[]) {
   return JSON.parse(JSON.stringify(sourcePages)) as HmiPageInstance[]
+}
+
+function normalizeCanvasPanValue(value: unknown, fallback = 0) {
+  const number = Number(value)
+  return Number.isFinite(number) ? Math.round(number) : fallback
+}
+
+function normalizeCanvasViewState(
+  value: unknown,
+  fallback: HmiCanvasViewState | null = null
+): HmiCanvasViewState | null {
+  if (!value || typeof value !== 'object') return fallback ? { ...fallback } : null
+
+  const candidate = value as Partial<HmiCanvasViewState>
+  return {
+    canvasScale: clampCanvasScale(Number(candidate.canvasScale) || fallback?.canvasScale || DEFAULT_CANVAS_VIEW_STATE.canvasScale),
+    canvasPanX: normalizeCanvasPanValue(candidate.canvasPanX, fallback?.canvasPanX ?? DEFAULT_CANVAS_VIEW_STATE.canvasPanX),
+    canvasPanY: normalizeCanvasPanValue(candidate.canvasPanY, fallback?.canvasPanY ?? DEFAULT_CANVAS_VIEW_STATE.canvasPanY),
+  }
+}
+
+function clonePageViewStates(source: HmiPageViewStates) {
+  return JSON.parse(JSON.stringify(source)) as HmiPageViewStates
+}
+
+function normalizePageViewStates(
+  value: unknown,
+  documentPages: HmiPageInstance[],
+  activePage: string,
+  fallbackActiveView: HmiCanvasViewState
+) {
+  const source = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const nextStates: HmiPageViewStates = {}
+  const pageIds = new Set(documentPages.map((page) => page.id))
+
+  pageIds.forEach((pageId) => {
+    const state = normalizeCanvasViewState(source[pageId])
+    if (state) nextStates[pageId] = state
+  })
+
+  if (pageIds.has(activePage) && !nextStates[activePage]) {
+    nextStates[activePage] = { ...fallbackActiveView }
+  }
+
+  return nextStates
+}
+
+function currentCanvasViewState(): HmiCanvasViewState {
+  return {
+    canvasScale: clampCanvasScale(canvasScale),
+    canvasPanX: normalizeCanvasPanValue(canvasPanX),
+    canvasPanY: normalizeCanvasPanValue(canvasPanY),
+  }
+}
+
+function pageViewStatesSnapshot() {
+  const nextStates = clonePageViewStates(pageViewStates)
+  if (activeEditorSurface === 'appContent' && activePageId) {
+    nextStates[activePageId] = currentCanvasViewState()
+  }
+  return nextStates
+}
+
+function rememberActivePageCanvasView() {
+  if (activeEditorSurface !== 'appContent' || !activePageId) return
+  pageViewStates[activePageId] = currentCanvasViewState()
+}
+
+function removePageCanvasViewState(pageId: string) {
+  if (!pageViewStates[pageId]) return
+  const nextStates = clonePageViewStates(pageViewStates)
+  delete nextStates[pageId]
+  pageViewStates = nextStates
+}
+
+function applyCanvasViewState(state: HmiCanvasViewState) {
+  canvasScale = clampCanvasScale(state.canvasScale)
+  canvasPanX = normalizeCanvasPanValue(state.canvasPanX)
+  canvasPanY = normalizeCanvasPanValue(state.canvasPanY)
+  updateCanvasTransform()
+}
+
+function restoreCanvasViewForPage(pageId: string) {
+  const state = pageViewStates[pageId]
+  if (!state) return false
+  applyCanvasViewState(state)
+  return true
+}
+
+function initializeCanvasViewForCurrentPage() {
+  const objects = allCanvasObjects()
+  if (objects.length > 0) {
+    fitViewToObjects(objects)
+    return
+  }
+
+  applyCanvasViewState(DEFAULT_CANVAS_VIEW_STATE)
+}
+
+function restoreOrInitializeCanvasViewForPage(pageId: string) {
+  if (!restoreCanvasViewForPage(pageId)) initializeCanvasViewForCurrentPage()
 }
 
 function documentItemCounts(document: HmiSavedDocument) {
@@ -2146,28 +4143,46 @@ function normalizeSavedDocument(value: unknown, index: number): HmiSavedDocument
     .map((page, pageIndex) => {
       if (!page || typeof page !== 'object') return null
       const pageCandidate = page as Partial<HmiPageInstance>
-      return {
+      const pageModuleId =
+        typeof pageCandidate.moduleId === 'string' && pageCandidate.moduleId
+          ? pageCandidate.moduleId
+          : undefined
+      const normalizedPage: HmiPageInstance = {
         id: typeof pageCandidate.id === 'string' && pageCandidate.id ? pageCandidate.id : crypto.randomUUID(),
         name: typeof pageCandidate.name === 'string' && pageCandidate.name ? pageCandidate.name : `Page ${pageIndex + 1}`,
         frames: Array.isArray(pageCandidate.frames)
-          ? pageCandidate.frames.map((frame) => ({
-              ...frame,
-              fill: normalizeFrameFill((frame as Partial<HmiFrameInstance>).fill),
-            }))
-          : [],
-        components: Array.isArray(pageCandidate.components)
-          ? pageCandidate.components.map((component) => {
-              const instance = component as HmiComponentInstance
-              if (instance.type === 'segmentedControl' && Array.isArray(instance.options)) {
-                normalizeSegmentedInteractions(instance)
+          ? pageCandidate.frames.map((frame) => {
+              const frameCandidate = frame as Partial<HmiFrameInstance>
+              const normalizedFrame = {
+                ...frameCandidate,
+                id: typeof frameCandidate.id === 'string' && frameCandidate.id ? frameCandidate.id : crypto.randomUUID(),
+                name:
+                  typeof frameCandidate.name === 'string' && frameCandidate.name
+                    ? frameCandidate.name
+                    : 'Frame',
+                x: Number(frameCandidate.x) || 0,
+                y: Number(frameCandidate.y) || 0,
+                width: Math.max(Number(frameCandidate.width) || DEFAULT_APP_FRAME_WIDTH, 240),
+                height: Math.max(Number(frameCandidate.height) || DEFAULT_APP_FRAME_HEIGHT, 160),
+                fill: normalizeFrameFill(frameCandidate.fill),
+                showStatusBar: frameCandidate.showStatusBar !== false,
+                showBottomDock: frameCandidate.showBottomDock !== false,
+              } satisfies HmiFrameInstance
+              if (typeof frameCandidate.moduleId === 'string' && frameCandidate.moduleId) {
+                normalizedFrame.moduleId = frameCandidate.moduleId
               }
-              if (instance.type === 'text') {
-                normalizeTextComponent(instance)
-              }
-              return instance
+              return normalizedFrame
             })
           : [],
-      } satisfies HmiPageInstance
+        components: Array.isArray(pageCandidate.components)
+          ? pageCandidate.components
+              .map((component, componentIndex) => normalizeComponentInstance(component, componentIndex))
+              .filter((component): component is HmiComponentInstance => !!component)
+          : [],
+      }
+
+      if (pageModuleId) normalizedPage.moduleId = pageModuleId
+      return normalizedPage
     })
     .filter((page): page is HmiPageInstance => !!page)
   const fallbackPage = createDefaultPage()
@@ -2178,6 +4193,28 @@ function normalizeSavedDocument(value: unknown, index: number): HmiSavedDocument
     documentPages.some((page) => page.id === candidate.activePageId)
       ? candidate.activePageId
       : documentPages[0].id
+  const legacyCanvasView =
+    normalizeCanvasViewState({
+      canvasScale: candidate.canvasScale,
+      canvasPanX: candidate.canvasPanX,
+      canvasPanY: candidate.canvasPanY,
+    }, DEFAULT_CANVAS_VIEW_STATE) ?? DEFAULT_CANVAS_VIEW_STATE
+  const normalizedPageViewStates = normalizePageViewStates(
+    candidate.pageViewStates,
+    documentPages,
+    activePage,
+    legacyCanvasView
+  )
+  const activeCanvasView = normalizedPageViewStates[activePage] ?? legacyCanvasView
+  const normalizedPopupModules = normalizePopupModules(candidate.popupModules)
+  const normalizedPopupDefinitions = normalizePopupDefinitions(
+    candidate.popupDefinitions,
+    normalizedPopupModules
+  )
+  const normalizedSystemShellItems = normalizeSystemShellItems(candidate.systemShellItems)
+  const normalizedSystemShell = normalizeSystemShellConfig(candidate.systemShell)
+  const normalizedOverlayResources = normalizeOverlayResources(candidate.overlayResources)
+  const normalizedOverlayFrames = normalizeOverlayFrames(candidate.overlayFrames, normalizedOverlayResources)
 
   return {
     id: typeof candidate.id === 'string' && candidate.id ? candidate.id : crypto.randomUUID(),
@@ -2186,13 +4223,20 @@ function normalizeSavedDocument(value: unknown, index: number): HmiSavedDocument
     updatedAt: typeof candidate.updatedAt === 'string' ? candidate.updatedAt : now,
     activePageId: activePage,
     pages: documentPages,
-    canvasScale: Math.min(Math.max(Number(candidate.canvasScale) || 1, 0.25), 3),
-    canvasPanX: Number(candidate.canvasPanX) || 0,
-    canvasPanY: Number(candidate.canvasPanY) || 0,
+    pageViewStates: normalizedPageViewStates,
+    canvasScale: activeCanvasView.canvasScale,
+    canvasPanX: activeCanvasView.canvasPanX,
+    canvasPanY: activeCanvasView.canvasPanY,
     canvasBackground: normalizeCanvasBackground(candidate.canvasBackground),
     nextComponentIndex: Math.max(Number(candidate.nextComponentIndex) || 1, 1),
     nextFrameIndex: Math.max(Number(candidate.nextFrameIndex) || 1, 1),
     nextPageIndex: Math.max(Number(candidate.nextPageIndex) || documentPages.length + 1, documentPages.length + 1),
+    popupModules: normalizedPopupModules,
+    popupDefinitions: normalizedPopupDefinitions,
+    systemShellItems: normalizedSystemShellItems,
+    systemShell: normalizedSystemShell,
+    overlayResources: normalizedOverlayResources,
+    overlayFrames: normalizedOverlayFrames,
   }
 }
 
@@ -2238,6 +4282,188 @@ function cloneDocument(document: HmiSavedDocument) {
   return JSON.parse(JSON.stringify(document)) as HmiSavedDocument
 }
 
+function documentPersistSignature(document: HmiSavedDocument) {
+  const snapshot = cloneDocument(document)
+  snapshot.updatedAt = ''
+  return JSON.stringify(snapshot)
+}
+
+function documentHistorySignature(document: HmiSavedDocument) {
+  const snapshot = cloneDocument(document)
+  snapshot.updatedAt = ''
+  snapshot.activePageId = ''
+  snapshot.pageViewStates = {}
+  snapshot.canvasScale = 1
+  snapshot.canvasPanX = 0
+  snapshot.canvasPanY = 0
+  return JSON.stringify(snapshot)
+}
+
+function resetHistoryCoalescing() {
+  historyCoalesceState = null
+}
+
+function clearEditHistory() {
+  undoStack = []
+  redoStack = []
+  resetHistoryCoalescing()
+  updateHistoryControls()
+}
+
+function recordUndoSnapshot(previousDocument: HmiSavedDocument, nextDocument: HmiSavedDocument, historyGroupKey?: string | null) {
+  if (isRestoringHistory) return
+  if (documentHistorySignature(previousDocument) === documentHistorySignature(nextDocument)) return
+
+  const now = Date.now()
+  const shouldCoalesce =
+    !!historyGroupKey &&
+    historyCoalesceState?.key === historyGroupKey &&
+    now - historyCoalesceState.updatedAt <= EDIT_HISTORY_COALESCE_MS
+
+  if (!shouldCoalesce) {
+    undoStack.push(cloneDocument(previousDocument))
+    if (undoStack.length > EDIT_HISTORY_LIMIT) undoStack.splice(0, undoStack.length - EDIT_HISTORY_LIMIT)
+  }
+
+  historyCoalesceState = historyGroupKey ? { key: historyGroupKey, updatedAt: now } : null
+  redoStack = []
+}
+
+function persistDocumentSnapshot(snapshot: HmiSavedDocument) {
+  const document = activeDocument()
+  if (!document) return
+
+  const normalizedSnapshot =
+    normalizeSavedDocument(
+      {
+        ...snapshot,
+        updatedAt: new Date().toISOString(),
+      },
+      savedDocuments.length
+    ) ?? snapshot
+
+  Object.assign(document, normalizedSnapshot)
+  upsertSavedDocument(document)
+
+  if (collaborationSession && collaborationDoc && collaborationSnapshot) {
+    collaborationDoc.transact(() => {
+      collaborationSnapshot?.set('snapshot', cloneDocument(normalizedSnapshot))
+    }, LOCAL_COLLAB_ORIGIN)
+  }
+
+  saveDocumentList()
+  updateHistoryControls()
+}
+
+function restoreDocumentFromHistory(snapshot: HmiSavedDocument) {
+  const document = activeDocument()
+  if (!document) return
+
+  const livePageViewStates = normalizePageViewStates(
+    pageViewStatesSnapshot(),
+    snapshot.pages,
+    snapshot.activePageId,
+    currentCanvasViewState()
+  )
+  const liveActiveView = livePageViewStates[snapshot.activePageId] ?? currentCanvasViewState()
+
+  isRestoringHistory = true
+  try {
+    persistDocumentSnapshot({
+      ...snapshot,
+      id: document.id,
+      name: document.name,
+      createdAt: document.createdAt,
+      pageViewStates: livePageViewStates,
+      canvasScale: liveActiveView.canvasScale,
+      canvasPanX: liveActiveView.canvasPanX,
+      canvasPanY: liveActiveView.canvasPanY,
+    })
+    const restored = activeDocument()
+    if (!restored) return
+    applyDocumentState(restored)
+    updateCanvasAppearance()
+    updateCanvasTransform()
+    renderAll()
+  } finally {
+    isRestoringHistory = false
+    resetHistoryCoalescing()
+  }
+}
+
+function undoActiveDocument() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const document = activeDocument()
+  if (!document || undoStack.length === 0) return
+
+  if (documentSaveTimer !== null) {
+    window.clearTimeout(documentSaveTimer)
+    documentSaveTimer = null
+  }
+
+  const currentSnapshot = currentDocumentSnapshot(document)
+  const previousSnapshot = undoStack.pop()
+  if (!previousSnapshot) return
+
+  redoStack.push(cloneDocument(currentSnapshot))
+  restoreDocumentFromHistory(previousSnapshot)
+}
+
+function redoActiveDocument() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const document = activeDocument()
+  if (!document || redoStack.length === 0) return
+
+  if (documentSaveTimer !== null) {
+    window.clearTimeout(documentSaveTimer)
+    documentSaveTimer = null
+  }
+
+  const currentSnapshot = currentDocumentSnapshot(document)
+  const nextSnapshot = redoStack.pop()
+  if (!nextSnapshot) return
+
+  undoStack.push(cloneDocument(currentSnapshot))
+  if (undoStack.length > EDIT_HISTORY_LIMIT) undoStack.splice(0, undoStack.length - EDIT_HISTORY_LIMIT)
+  restoreDocumentFromHistory(nextSnapshot)
+}
+
+function updateHistoryControls() {
+  const undoButton = document.getElementById('undoButton') as HTMLButtonElement | null
+  const redoButton = document.getElementById('redoButton') as HTMLButtonElement | null
+  const status = document.getElementById('historyStatus')
+  const readOnly = isReadOnlySession()
+
+  if (undoButton) {
+    undoButton.disabled = readOnly || undoStack.length === 0
+    undoButton.title = undoStack.length > 0 ? `可撤销 ${undoStack.length} 步` : '暂无可撤销操作'
+  }
+  if (redoButton) {
+    redoButton.disabled = readOnly || redoStack.length === 0
+    redoButton.title = redoStack.length > 0 ? `可重做 ${redoStack.length} 步` : '暂无可重做操作'
+  }
+  if (status) status.textContent = `${undoStack.length} / ${redoStack.length}`
+}
+
+function historyGroupKeyForField(field: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement) {
+  const target = selectionTarget ? targetKey(selectionTarget.kind, selectionTarget.id) : 'canvas'
+  const fieldKey =
+    field.id ||
+    field.name ||
+    field.getAttribute('data-segment-option-index') ||
+    field.getAttribute('aria-label') ||
+    field.tagName.toLowerCase()
+  return `${activeEditorSurface}:${target}:${fieldKey}`
+}
+
 function upsertSavedDocument(document: HmiSavedDocument) {
   const normalizedDocument = normalizeSavedDocument(document, savedDocuments.length) ?? document
   savedDocuments = [
@@ -2248,23 +4474,34 @@ function upsertSavedDocument(document: HmiSavedDocument) {
 }
 
 function currentDocumentSnapshot(document: HmiSavedDocument): HmiSavedDocument {
+  const nextPageViewStates = pageViewStatesSnapshot()
+  const activePageView = nextPageViewStates[activePageId] ?? currentCanvasViewState()
+
   return {
     ...document,
     activePageId,
     pages: clonePages(pages),
-    canvasScale,
-    canvasPanX,
-    canvasPanY,
+    pageViewStates: nextPageViewStates,
+    canvasScale: activePageView.canvasScale,
+    canvasPanX: activePageView.canvasPanX,
+    canvasPanY: activePageView.canvasPanY,
     canvasBackground,
     nextComponentIndex,
     nextFrameIndex,
     nextPageIndex,
+    popupModules: clonePopupModules(popupModules),
+    popupDefinitions: JSON.parse(JSON.stringify(popupDefinitions)) as PopupDefinition[],
+    systemShellItems: cloneSystemShellItems(systemShellItems),
+    systemShell: cloneSystemShellConfig(systemShell),
+    overlayResources: cloneOverlayResources(overlayResources),
+    overlayFrames: cloneOverlayFrames(overlayFrames),
     updatedAt: new Date().toISOString(),
   }
 }
 
-function saveActiveDocument() {
+function saveActiveDocument(historyGroupKey?: string | null) {
   if (isApplyingRemoteDocument) return
+  if (isRestoringHistory) return
   if (!canEditDocument()) return
 
   const document = activeDocument()
@@ -2275,6 +4512,9 @@ function saveActiveDocument() {
     documentSaveTimer = null
   }
   const snapshot = currentDocumentSnapshot(document)
+  if (documentPersistSignature(document) === documentPersistSignature(snapshot)) return
+
+  recordUndoSnapshot(document, snapshot, historyGroupKey)
   Object.assign(document, snapshot)
   upsertSavedDocument(document)
 
@@ -2285,6 +4525,7 @@ function saveActiveDocument() {
   }
 
   saveDocumentList()
+  updateHistoryControls()
 }
 
 function scheduleActiveDocumentSave(delay = 300) {
@@ -2515,13 +4756,34 @@ function applyDocumentState(document: HmiSavedDocument) {
   activePageId = pages.some((page) => page.id === document.activePageId) ? document.activePageId : pages[0].id
   frameInstances = pages.find((page) => page.id === activePageId)?.frames ?? pages[0].frames
   componentInstances = pages.find((page) => page.id === activePageId)?.components ?? pages[0].components
-  canvasScale = Math.min(Math.max(Number(document.canvasScale) || 1, 0.25), 3)
-  canvasPanX = Number(document.canvasPanX) || 0
-  canvasPanY = Number(document.canvasPanY) || 0
+  const legacyCanvasView =
+    normalizeCanvasViewState({
+      canvasScale: document.canvasScale,
+      canvasPanX: document.canvasPanX,
+      canvasPanY: document.canvasPanY,
+    }, DEFAULT_CANVAS_VIEW_STATE) ?? DEFAULT_CANVAS_VIEW_STATE
+  pageViewStates = normalizePageViewStates(document.pageViewStates, pages, activePageId, legacyCanvasView)
+  const activeCanvasView = pageViewStates[activePageId] ?? legacyCanvasView
+  canvasScale = activeCanvasView.canvasScale
+  canvasPanX = activeCanvasView.canvasPanX
+  canvasPanY = activeCanvasView.canvasPanY
   canvasBackground = normalizeCanvasBackground(document.canvasBackground)
   nextComponentIndex = Math.max(Number(document.nextComponentIndex) || 1, 1)
   nextFrameIndex = Math.max(Number(document.nextFrameIndex) || 1, 1)
   nextPageIndex = Math.max(Number(document.nextPageIndex) || pages.length + 1, pages.length + 1)
+  popupModules = normalizePopupModules(document.popupModules)
+  popupDefinitions = normalizePopupDefinitions(document.popupDefinitions, popupModules)
+  systemShellItems = normalizeSystemShellItems(document.systemShellItems)
+  systemShell = normalizeSystemShellConfig(document.systemShell)
+  const statusItem = statusBarShellItem()
+  const statusShellFrame = shellFrameForRole('statusBar')
+  if (statusItem) statusItem.enabled = !!statusShellFrame?.enabled && systemShell.statusBar.enabled
+  const dockItem = bottomDockShellItem()
+  const dockShellFrame = shellFrameForRole('bottomDock')
+  if (dockItem) dockItem.enabled = dockShellFrame?.enabled !== false
+  overlayResources = normalizeOverlayResources(document.overlayResources)
+  overlayFrames = normalizeOverlayFrames(document.overlayFrames, overlayResources)
+  if (!popupModules.some((module) => module.id === activePopupModuleFilter)) activePopupModuleFilter = 'all'
 
   const validSelectionKeys = Array.from(selectedTargetKeys).filter((key) => {
     const target = parseTargetKey(key)
@@ -3145,6 +5407,7 @@ async function openDocument(documentId: string) {
   if (!document) return
 
   disconnectCollaboration()
+  clearEditHistory()
   applyDocumentState(document)
   clearSelection()
 
@@ -3356,10 +5619,7 @@ function renderSegmentedControl(
         ${options
           .map((option, index) => {
             const interaction = normalizePrototypeInteraction(interactions[index])
-            let interactionAttrs = ''
-            if (isValidPrototypeInteraction(interaction) && interaction) {
-              interactionAttrs = ` data-prototype-trigger="${interaction.trigger}" data-jump-page-id="${escapeHtml(interaction.pageId)}" data-jump-frame-id="${escapeHtml(interaction.frameId)}"`
-            }
+            const interactionAttrs = prototypeInteractionAttributes(interaction)
 
             return `
               <div class="hmi-segment-item${index === selectedIndex ? ' active' : ''}" data-index="${index}"${interactionAttrs}>
@@ -3498,6 +5758,7 @@ function measureHtmlComponent(html: string, fallbackWidth: number, fallbackHeigh
 function renderComponentContent(instance: HmiComponentInstance) {
   if (instance.type === 'segmentedControl') return renderSegmentedControl(instance)
   if (instance.type === 'text') return renderTextComponent(instance)
+  if (instance.type === 'rectangle') return renderRectangleComponent(instance)
   return renderHtmlComponent(instance.html)
 }
 
@@ -3516,6 +5777,17 @@ function renderTextComponent(instance: HmiTextComponentInstance) {
         ${isEditing ? 'contenteditable="true" spellcheck="false"' : ''}
       >${escapeHtml(instance.text || '')}</div>
     </div>
+  `
+}
+
+function renderRectangleComponent(instance: HmiRectangleComponentInstance) {
+  const fill = escapeHtml(instance.fillColor || DEFAULT_RECTANGLE_FILL)
+  const stroke = escapeHtml(instance.stroke || DEFAULT_RECTANGLE_STROKE)
+  return `
+    <div
+      class="hmi-rectangle-root"
+      style="background: ${fill}; border: ${Math.max(instance.strokeWidth, 0)}px solid ${stroke}; border-radius: ${Math.max(instance.cornerRadius, 0)}px; opacity: ${Math.min(Math.max(instance.opacity, 0), 1)};"
+    ></div>
   `
 }
 
@@ -3567,13 +5839,13 @@ function createRipple(event: PointerEvent | MouseEvent, item: HTMLElement) {
 function selectedComponent() {
   const selection = selectionTarget
   if (!selection || selection.kind !== 'component') return null
-  return componentInstances.find((instance) => instance.id === selection.id) ?? null
+  return editorComponentInstances().find((instance) => instance.id === selection.id) ?? null
 }
 
 function selectedFrame() {
   const selection = selectionTarget
   if (!selection || selection.kind !== 'frame') return null
-  return frameInstances.find((instance) => instance.id === selection.id) ?? null
+  return editorFrameInstances().find((instance) => instance.id === selection.id) ?? null
 }
 
 function targetKey(kind: 'frame' | 'component', id: string) {
@@ -3587,26 +5859,62 @@ function parseTargetKey(key: string): Exclude<SelectionTarget, null> | null {
 }
 
 function selectOnly(kind: 'frame' | 'component', id: string) {
+  if (!isResourceEditorSurface()) activateAppContentSurface()
   selectionTarget = { kind, id }
   selectedTargetKeys = new Set([targetKey(kind, id)])
   updateLocalEditingPresence()
 }
 
 function setSelection(keys: string[]) {
+  if (!isResourceEditorSurface()) activateAppContentSurface()
   selectedTargetKeys = new Set(keys)
   selectionTarget = parseTargetKey(keys[0] ?? '') ?? null
   updateLocalEditingPresence()
 }
 
-function switchPage(pageId: string) {
+function hasSelectionModifier(event: MouseEvent | PointerEvent | KeyboardEvent) {
+  return event.metaKey || event.ctrlKey || event.shiftKey
+}
+
+function selectPointTarget(kind: 'frame' | 'component', id: string, event: MouseEvent | PointerEvent) {
+  const key = targetKey(kind, id)
+
+  if (!hasSelectionModifier(event)) {
+    selectOnly(kind, id)
+    return true
+  }
+
+  const wasSelected = selectedTargetKeys.has(key)
+  const nextKeys = Array.from(selectedTargetKeys).filter((item) => item !== key)
+  if (!wasSelected) nextKeys.unshift(key)
+  setSelection(nextKeys)
+  return !wasSelected
+}
+
+function syncSelectionDomClasses() {
+  document.querySelectorAll<HTMLElement>('.hmi-component-frame[data-id]').forEach((node) => {
+    const id = node.dataset.id
+    node.classList.toggle('is-selected', !!id && isSelected('component', id))
+  })
+
+  document.querySelectorAll<HTMLElement>('.hmi-frame[data-frame-id]').forEach((node) => {
+    const id = node.dataset.frameId
+    node.classList.toggle('is-selected', !!id && isSelected('frame', id))
+  })
+}
+
+function switchPage(pageId: string, options: { rememberCurrentView?: boolean } = {}) {
   const page = pages.find((item) => item.id === pageId)
   if (!page) return
 
+  if (options.rememberCurrentView !== false) rememberActivePageCanvasView()
   closePageContextMenu()
+  activateAppContentSurface()
   activePageId = page.id
   frameInstances = page.frames
   componentInstances = page.components
   clearSelection()
+  restoreOrInitializeCanvasViewForPage(page.id)
   renderAll()
 }
 
@@ -3634,6 +5942,135 @@ function clearSelection() {
   updateLocalEditingPresence()
 }
 
+function activateAppContentSurface() {
+  activeEditorSurface = 'appContent'
+  activeSystemShellItemId = null
+  activeOverlayResourceId = null
+}
+
+function activeSystemShellItem() {
+  if (activeEditorSurface !== 'systemShell' || !activeSystemShellItemId) return null
+  return systemShellItems.find((item) => item.id === activeSystemShellItemId) ?? null
+}
+
+function activeOverlayResource() {
+  if (activeEditorSurface !== 'overlay' || !activeOverlayResourceId) return null
+  return overlayResources.find((item) => item.id === activeOverlayResourceId) ?? null
+}
+
+function shellRoleForItem(item: SystemShellItem | null): HmiShellRole | null {
+  if (!item) return null
+  if (item.kind === 'dock') return 'bottomDock'
+  if (item.kind === 'statusBar') return 'statusBar'
+  return null
+}
+
+function shellFrameForRole(role: HmiShellRole) {
+  return systemShell.shellFrames.find((frame) => frame.role === role) ?? null
+}
+
+function activeShellFrame() {
+  const role = shellRoleForItem(activeSystemShellItem())
+  return role ? shellFrameForRole(role) : null
+}
+
+function overlayFrameForResource(resourceId: string) {
+  const normalizedResourceId = normalizeOverlayResourceId(resourceId)
+  return overlayFrames.find((frame) => frame.resourceId === normalizedResourceId) ?? null
+}
+
+function activeOverlayFrame() {
+  const resource = activeOverlayResource()
+  return resource ? overlayFrameForResource(resource.id) : null
+}
+
+function activeResourceFrame() {
+  return activeShellFrame() ?? activeOverlayFrame()
+}
+
+function isResourceEditorSurface(surface = activeEditorSurface) {
+  return surface === 'systemShell' || surface === 'overlay'
+}
+
+function isShellFrame(frame: HmiEditableFrame | null | undefined): frame is HmiShellFrame {
+  return !!frame && 'role' in frame
+}
+
+function isOverlayFrame(frame: HmiEditableFrame | null | undefined): frame is HmiOverlayFrame {
+  return !!frame && 'resourceId' in frame
+}
+
+function isAppContentFrame(frame: HmiEditableFrame | null | undefined): frame is HmiFrameInstance {
+  return !!frame && !isShellFrame(frame) && !isOverlayFrame(frame)
+}
+
+function editorFrameInstances(): HmiEditableFrame[] {
+  const shellFrame = activeShellFrame()
+  const overlayFrame = activeOverlayFrame()
+  return shellFrame ? [shellFrame] : overlayFrame ? [overlayFrame] : frameInstances
+}
+
+function editorComponentInstances() {
+  return activeResourceFrame()?.components ?? componentInstances
+}
+
+function shellFrameContainsComponent(shellFrame: HmiShellFrame, component: HmiComponentInstance) {
+  return component.frameId === shellFrame.id
+}
+
+function centerViewOnObject(object: Pick<HmiCanvasObject, 'x' | 'y' | 'width' | 'height'>) {
+  const viewport = document.getElementById('canvasViewport')
+  const rect = viewport?.getBoundingClientRect()
+  if (!rect) return
+
+  canvasPanX = Math.round(rect.width / 2 - (object.x + object.width / 2) * canvasScale)
+  canvasPanY = Math.round(rect.height / 2 - (object.y + object.height / 2) * canvasScale)
+  updateCanvasTransform()
+}
+
+function openSystemShellResource(itemId: string) {
+  const item = systemShellItems.find((candidate) => candidate.id === itemId)
+  if (!item) return
+
+  rememberActivePageCanvasView()
+  activeEditorSurface = 'systemShell'
+  activeSystemShellItemId = item.id
+  activeOverlayResourceId = null
+  clearSelection()
+  setActiveEditorTool('select')
+  const shellFrame = activeShellFrame()
+  if (shellFrame) {
+    selectionTarget = { kind: 'frame', id: shellFrame.id }
+    selectedTargetKeys = new Set([targetKey('frame', shellFrame.id)])
+    centerViewOnObject(shellFrame)
+  }
+  renderAll()
+}
+
+function openOverlayResource(resourceId: string) {
+  const resource = overlayResources.find((candidate) => candidate.id === normalizeOverlayResourceId(resourceId))
+  if (!resource) return
+
+  rememberActivePageCanvasView()
+  if (resource.kind === 'popupLibrary') {
+    openPopupLibraryDialog()
+    return
+  }
+
+  const overlayFrame = overlayFrameForResource(resource.id)
+  if (!overlayFrame) return
+
+  activeEditorSurface = 'overlay'
+  activeSystemShellItemId = null
+  activeOverlayResourceId = resource.id
+  clearSelection()
+  setActiveEditorTool('select')
+  selectionTarget = { kind: 'frame', id: overlayFrame.id }
+  selectedTargetKeys = new Set([targetKey('frame', overlayFrame.id)])
+  centerViewOnObject(overlayFrame)
+  renderAll()
+}
+
 function isSelected(kind: 'frame' | 'component', id: string) {
   return selectedTargetKeys.has(targetKey(kind, id)) || (selectionTarget?.kind === kind && selectionTarget.id === id)
 }
@@ -3648,7 +6085,7 @@ function screenToCanvas(clientX: number, clientY: number) {
   }
 }
 
-function frameContainsPoint(frame: HmiFrameInstance, x: number, y: number) {
+function frameContainsPoint(frame: HmiEditableFrame, x: number, y: number) {
   return x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height
 }
 
@@ -3663,14 +6100,14 @@ function frameAtComponentCenter(component: HmiComponentInstance) {
   const center = componentCenter(component)
 
   return (
-    [...frameInstances]
+    [...editorFrameInstances()]
       .reverse()
       .find((frame) => frameContainsPoint(frame, center.x, center.y)) ?? null
   )
 }
 
 function frameAtCanvasPoint(x: number, y: number) {
-  return [...frameInstances].reverse().find((frame) => frameContainsPoint(frame, x, y)) ?? null
+  return [...editorFrameInstances()].reverse().find((frame) => frameContainsPoint(frame, x, y)) ?? null
 }
 
 function syncComponentFrameMembership(component: HmiComponentInstance) {
@@ -3681,7 +6118,7 @@ function syncComponentFrameMembership(component: HmiComponentInstance) {
 
 function componentClipStyle(component: HmiComponentInstance) {
   if (!component.frameId) return ''
-  const frame = frameInstances.find((item) => item.id === component.frameId)
+  const frame = editorFrameInstances().find((item) => item.id === component.frameId)
   if (!frame) return ''
 
   const top = Math.max(0, frame.y - component.y)
@@ -3693,14 +6130,14 @@ function componentClipStyle(component: HmiComponentInstance) {
   return `clip-path: inset(${top}px ${right}px ${bottom}px ${left}px);`
 }
 
-function moveFrameTo(frame: HmiFrameInstance, nextX: number, nextY: number) {
+function moveFrameTo(frame: HmiEditableFrame, nextX: number, nextY: number) {
   const dx = nextX - frame.x
   const dy = nextY - frame.y
 
   frame.x = nextX
   frame.y = nextY
 
-  componentInstances.forEach((component) => {
+  editorComponentInstances().forEach((component) => {
     if (component.frameId !== frame.id) return
     component.x += dx
     component.y += dy
@@ -3776,19 +6213,19 @@ function findOpenFramePosition(width: number, height: number, preferred?: { x: n
         width,
         height,
       }
-      const overlaps = frameInstances.some((frame) => rectsOverlap(candidate, frame, 48))
+      const overlaps = editorFrameInstances().some((frame) => rectsOverlap(candidate, frame, 48))
       if (!overlaps) return { x: candidate.x, y: candidate.y }
     }
   }
 
-  const rightMost = frameInstances.reduce((right, frame) => Math.max(right, frame.x + frame.width), base.x)
+  const rightMost = editorFrameInstances().reduce((right, frame) => Math.max(right, frame.x + frame.width), base.x)
   return { x: snapToGrid(rightMost + 96), y: base.y }
 }
 
 function findOpenComponentPosition(
   width: number,
   height: number,
-  frame?: HmiFrameInstance | null,
+  frame?: HmiEditableFrame | null,
   preferred?: { x: number; y: number }
 ) {
   const center = viewportCenterOnCanvas()
@@ -3800,7 +6237,7 @@ function findOpenComponentPosition(
       }
   const stepY = height + 24
   const stepX = width + 32
-  const siblings = componentInstances.filter((component) =>
+  const siblings = editorComponentInstances().filter((component) =>
     frame ? component.frameId === frame.id : !component.frameId
   )
 
@@ -3867,14 +6304,61 @@ function selectedDragObjects() {
     .filter((target): target is Exclude<SelectionTarget, null> => !!target && target.kind === 'component')
     .map((target) => target.id)
 
-  const frames = frameInstances.filter((frame) => selectedFrameIds.includes(frame.id))
-  const components = componentInstances.filter(
+  const frames = editorFrameInstances().filter((frame) => selectedFrameIds.includes(frame.id))
+  const components = editorComponentInstances().filter(
     (component) =>
       selectedComponentIds.includes(component.id) &&
       (!component.frameId || !selectedFrameIds.includes(component.frameId))
   )
 
   return [...frames, ...components]
+}
+
+function componentScopeId(component: HmiComponentInstance) {
+  return component.frameId ?? '__canvas__'
+}
+
+function componentGroupName(component: HmiComponentInstance) {
+  return component.groupName?.trim() || 'Group'
+}
+
+function groupedComponents(groupId: string, scopeId?: string) {
+  return editorComponentInstances().filter(
+    (component) =>
+      component.groupId === groupId &&
+      (scopeId === undefined || componentScopeId(component) === scopeId)
+  )
+}
+
+function groupSelectionKeys(groupId: string, scopeId?: string) {
+  return groupedComponents(groupId, scopeId).map((component) => targetKey('component', component.id))
+}
+
+function selectedComponentsInEditor() {
+  const selectedComponentIds = Array.from(selectedTargetKeys)
+    .map(parseTargetKey)
+    .filter((target): target is Exclude<SelectionTarget, null> => !!target && target.kind === 'component')
+    .map((target) => target.id)
+
+  return editorComponentInstances().filter((component) => selectedComponentIds.includes(component.id))
+}
+
+function selectedFramesInEditor() {
+  const selectedFrameIds = Array.from(selectedTargetKeys)
+    .map(parseTargetKey)
+    .filter((target): target is Exclude<SelectionTarget, null> => !!target && target.kind === 'frame')
+    .map((target) => target.id)
+
+  return editorFrameInstances().filter(
+    (frame): frame is HmiFrameInstance => isAppContentFrame(frame) && selectedFrameIds.includes(frame.id)
+  )
+}
+
+function selectedComponentScope() {
+  const selectedComponents = selectedComponentsInEditor()
+  if (selectedComponents.length === 0) return null
+  const scopeId = componentScopeId(selectedComponents[0])
+  return selectedComponents.every((component) => componentScopeId(component) === scopeId) ? scopeId : null
 }
 
 function hideDragFeedback() {
@@ -3937,8 +6421,8 @@ function snapDeltaForBounds(
     bottom: bounds.y + bounds.height + dy,
   }
   const objects = [
-    ...frameInstances.map((frame) => ({ kind: 'frame' as const, ...frame })),
-    ...componentInstances.map((component) => ({ kind: 'component' as const, ...component })),
+    ...editorFrameInstances().map((frame) => ({ kind: 'frame' as const, ...frame })),
+    ...editorComponentInstances().map((component) => ({ kind: 'component' as const, ...component })),
   ].filter((object) => !draggedIds.has(targetKey(object.kind, object.id)))
 
   const xCandidates = objects.flatMap((object) => [
@@ -4002,8 +6486,12 @@ function dragMetricLabel(dx: number, dy: number, object?: HmiCanvasObject) {
   return `Δ ${dx}, ${dy}`
 }
 
+function clampCanvasScale(value: number) {
+  return Math.min(Math.max(value || 1, CANVAS_MIN_ZOOM), CANVAS_MAX_ZOOM)
+}
+
 function updateCanvasScale(nextScale: number) {
-  canvasScale = Math.min(Math.max(nextScale, 0.25), 3)
+  canvasScale = clampCanvasScale(nextScale)
   updateCanvasTransform()
 }
 
@@ -4013,7 +6501,7 @@ function updateCanvasAppearance() {
 
 function zoomCanvasAt(nextScale: number, clientX?: number, clientY?: number) {
   const oldScale = canvasScale
-  const next = Math.min(Math.max(nextScale, 0.25), 3)
+  const next = clampCanvasScale(nextScale)
   if (next === oldScale) return
 
   if (clientX !== undefined && clientY !== undefined) {
@@ -4032,13 +6520,24 @@ function zoomCanvasAt(nextScale: number, clientX?: number, clientY?: number) {
   updateCanvasTransform()
 }
 
+function normalizeCanvasWheelDelta(event: WheelEvent) {
+  const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
+  return event.deltaY * multiplier
+}
+
+function canvasZoomFactorFromWheel(event: WheelEvent) {
+  return Math.exp(-normalizeCanvasWheelDelta(event) * CANVAS_WHEEL_ZOOM_SENSITIVITY)
+}
+
 function updateCanvasTransform() {
   document.documentElement.style.setProperty('--canvas-scale', String(canvasScale))
   document.documentElement.style.setProperty('--canvas-pan-x', `${canvasPanX}px`)
   document.documentElement.style.setProperty('--canvas-pan-y', `${canvasPanY}px`)
+  document.documentElement.style.setProperty('--canvas-label-scale', String(1 / Math.max(canvasScale, 0.001)))
 
   const zoomValue = document.getElementById('zoomValue')
   if (zoomValue) zoomValue.textContent = `${Math.round(canvasScale * 100)}%`
+  rememberActivePageCanvasView()
   renderCollaborationPresence()
   scheduleActiveDocumentSave()
 }
@@ -4106,14 +6605,297 @@ function renderFrameLayer() {
   bindFrameNodes(layer)
 }
 
+function renderSelectionUi() {
+  syncSelectionDomClasses()
+  renderLayerPanel()
+  renderInspector()
+}
+
+function overlayFrameStyleVariables(overlayFrame: HmiOverlayFrame) {
+  return [
+    `--quick-panel-mask-color: ${overlayFrame.maskColor}`,
+    `--quick-panel-backdrop-blur: ${overlayFrame.backdropBlur}`,
+    `--quick-panel-animation-duration: ${overlayFrame.animationDuration}ms`,
+  ].join('; ')
+}
+
+function applyOverlayFrameAttributes(source: HTMLElement | null, overlayFrame: HmiOverlayFrame) {
+  if (!source) return
+
+  source.setAttribute('data-preview-builtin-id', overlayFrame.builtinComponentId)
+  source.setAttribute('data-overlay-resource-id', overlayFrame.resourceId)
+  source.setAttribute('data-overlay-open-animation', overlayFrame.openAnimation)
+  source.setAttribute('data-overlay-mask-color', overlayFrame.maskColor)
+  source.setAttribute('data-overlay-backdrop-blur', overlayFrame.backdropBlur)
+  source.setAttribute('data-overlay-animation-duration', String(Math.round(overlayFrame.animationDuration)))
+  source.style.setProperty('--quick-panel-mask-color', overlayFrame.maskColor)
+  source.style.setProperty('--quick-panel-backdrop-blur', overlayFrame.backdropBlur)
+  source.style.setProperty('--quick-panel-animation-duration', `${Math.round(overlayFrame.animationDuration)}ms`)
+}
+
+function renderOverlayComponentHtml(instance: HmiHtmlComponentInstance, overlayFrame: HmiOverlayFrame) {
+  const template = document.createElement('template')
+  template.innerHTML = instance.html
+  const source = template.content.querySelector<HTMLElement>('[data-overlay-role="quick-control-panel"]')
+  applyOverlayFrameAttributes(source, overlayFrame)
+  return template.innerHTML
+}
+
+function renderResourceComponentContent(instance: HmiComponentInstance, resourceFrame: HmiResourceFrame) {
+  if (instance.type !== 'htmlComponent') return renderComponentContent(instance)
+
+  const isStatusTemplate =
+    isShellFrame(resourceFrame) &&
+    resourceFrame.role === 'statusBar' &&
+    (instance.componentDefId === `builtin:${SYSTEM_STATUS_BAR_COMPONENT_ID}` ||
+      instance.componentDefId === SYSTEM_STATUS_BAR_COMPONENT_ID ||
+      instance.html.includes('data-shell-role="status-bar"'))
+
+  if (isStatusTemplate) {
+    return `
+      <div class="shell-inline-html">
+        ${renderStatusBarComponentHtml(
+          { ...systemShell.statusBar, html: instance.html, width: instance.width, height: instance.height },
+          null,
+          resourceFrame.containerInteraction
+        )}
+      </div>
+    `
+  }
+
+  if (isOverlayFrame(resourceFrame) && instance.html.includes('data-overlay-role="quick-control-panel"')) {
+    return `
+      <div class="shell-inline-html">
+        ${renderOverlayComponentHtml(instance, resourceFrame)}
+      </div>
+    `
+  }
+
+  return `
+    <div class="shell-inline-html">
+      ${instance.html}
+    </div>
+  `
+}
+
+function renderResourceComponentFrame(instance: HmiComponentInstance, resourceFrame: HmiResourceFrame) {
+  const left = instance.x - resourceFrame.x
+  const top = instance.y - resourceFrame.y
+
+  return `
+    <div
+      class="hmi-component-frame${isSelected('component', instance.id) ? ' is-selected' : ''}${editingTextComponentId === instance.id ? ' is-text-editing' : ''}"
+      data-id="${escapeHtml(instance.id)}"
+      data-resource-component-id="${escapeHtml(instance.id)}"
+      style="left: ${left}px; top: ${top}px; width: ${instance.width}px; height: ${instance.height}px;"
+    >
+      ${renderResourceComponentContent(instance, resourceFrame)}
+      <div class="resize-edge" data-edge="top"></div>
+      <div class="resize-edge" data-edge="right"></div>
+      <div class="resize-edge" data-edge="bottom"></div>
+      <div class="resize-edge" data-edge="left"></div>
+      <div class="resize-edge" data-edge="top-left"></div>
+      <div class="resize-edge" data-edge="top-right"></div>
+      <div class="resize-edge" data-edge="bottom-right"></div>
+      <div class="resize-edge" data-edge="bottom-left"></div>
+    </div>
+  `
+}
+
+function renderSystemShellEditorLayer() {
+  const workspace = document.getElementById('hmiWorkspace')
+  const frameLayer = document.getElementById('hmiFrameLayer')
+  const objectLayer = document.getElementById('hmiObjectLayer')
+  const shellLayer = document.getElementById('systemShellEditorLayer')
+  if (!workspace || !frameLayer || !objectLayer || !shellLayer) return
+
+  const shellItem = activeSystemShellItem()
+  const shellFrame = activeShellFrame()
+  const overlayResource = activeOverlayResource()
+  const overlayFrame = activeOverlayFrame()
+  const resourceFrame = shellFrame ?? overlayFrame
+  const isShellEditor = activeEditorSurface === 'systemShell' && !!shellFrame
+  const isOverlayEditor = activeEditorSurface === 'overlay' && !!overlayFrame
+  const isResourceEditor = isShellEditor || isOverlayEditor
+
+  document.body.classList.toggle('is-system-shell-editor', isShellEditor)
+  document.body.classList.toggle('is-overlay-editor', isOverlayEditor)
+  document.body.classList.toggle('is-resource-frame-editor', isResourceEditor)
+  workspace.classList.toggle('is-system-shell-editor', isShellEditor)
+  workspace.classList.toggle('is-overlay-editor', isOverlayEditor)
+  workspace.classList.toggle('is-resource-frame-editor', isResourceEditor)
+  frameLayer.toggleAttribute('hidden', isResourceEditor)
+  objectLayer.toggleAttribute('hidden', isResourceEditor)
+  shellLayer.hidden = !isResourceEditor
+
+  if (!isResourceEditor || !resourceFrame) {
+    shellLayer.innerHTML = ''
+    return
+  }
+
+  const componentsHtml = resourceFrame.components
+    .map((component) => renderResourceComponentFrame(component, resourceFrame))
+    .join('')
+  const roleLabel = isOverlayFrame(resourceFrame)
+    ? overlayResource?.kind === 'quickControls'
+      ? 'Overlay'
+      : 'Overlay'
+    : 'System Shell'
+  const frameClass = isOverlayFrame(resourceFrame) ? 'hmi-overlay-frame' : 'hmi-shell-frame'
+  const dataAttrs = isOverlayFrame(resourceFrame)
+    ? `data-overlay-editor="${escapeHtml(resourceFrame.resourceId)}" data-overlay-role="quick-control-panel"`
+    : `data-system-shell-editor="${escapeHtml(resourceFrame.role)}" data-shell-role="${escapeHtml(resourceFrame.role)}"`
+  const cornerRadiusStyle = isOverlayFrame(resourceFrame) ? `border-radius: ${resourceFrame.cornerRadius}px;` : ''
+
+  shellLayer.innerHTML = `
+    <section
+      class="hmi-frame ${frameClass}${isSelected('frame', resourceFrame.id) ? ' is-selected' : ''}"
+      data-frame-id="${escapeHtml(resourceFrame.id)}"
+      ${dataAttrs}
+      style="left: ${resourceFrame.x}px; top: ${resourceFrame.y}px; width: ${resourceFrame.width}px; height: ${resourceFrame.height}px; background: ${escapeHtml(resourceFrame.fill)}; ${cornerRadiusStyle}"
+    >
+      <div class="hmi-shell-frame-label">
+        <span>${escapeHtml(resourceFrame.name)}</span>
+        <span class="hmi-shell-role-badge">${escapeHtml(roleLabel)} · ${escapeHtml(resourceFrame.builtinComponentId)}</span>
+      </div>
+      ${componentsHtml || `<div class="hmi-shell-empty">从右上组件库添加 ${escapeHtml(roleLabel)} 内部元素</div>`}
+      <div class="resize-edge" data-edge="top"></div>
+      <div class="resize-edge" data-edge="right"></div>
+      <div class="resize-edge" data-edge="bottom"></div>
+      <div class="resize-edge" data-edge="left"></div>
+      <div class="resize-edge" data-edge="top-left"></div>
+      <div class="resize-edge" data-edge="top-right"></div>
+      <div class="resize-edge" data-edge="bottom-right"></div>
+      <div class="resize-edge" data-edge="bottom-left"></div>
+    </section>
+  `
+  syncSegmentedSlider(shellLayer)
+  bindResourceEditorNodes(shellLayer, resourceFrame)
+}
+
+function bindResourceEditorNodes(layer: HTMLElement, resourceFrame: HmiResourceFrame) {
+  const frameNode = layer.querySelector<HTMLElement>('.hmi-shell-frame, .hmi-overlay-frame')
+
+  frameNode?.addEventListener('pointerdown', (event) => {
+    const target = event.target as HTMLElement
+    if (target.closest('.resize-edge') || target.closest('.hmi-component-frame')) return
+    if (editingTextComponentId) commitTextEditing()
+    if (activeEditorTool === 'text') return
+    if (activeEditorTool === 'rectangle') {
+      startRectangleCreation(event)
+      return
+    }
+
+    const selectionModifier = hasSelectionModifier(event)
+    const remainsSelected = selectPointTarget('frame', resourceFrame.id, event)
+    renderSelectionUi()
+    if (!remainsSelected || selectionModifier) return
+
+    if (target.closest('.hmi-shell-frame-label')) {
+      startDrag(event, resourceFrame)
+      return
+    }
+
+    event.stopPropagation()
+  })
+
+  frameNode?.querySelectorAll<HTMLElement>(':scope > .resize-edge').forEach((edge) => {
+    edge.addEventListener('pointerdown', (event) => {
+      event.stopPropagation()
+      if (editingTextComponentId) commitTextEditing()
+      selectOnly('frame', resourceFrame.id)
+      startResize(event, resourceFrame, edge.dataset.edge as ResizeEdge)
+    })
+  })
+
+  frameNode?.querySelectorAll<HTMLElement>('.hmi-component-frame').forEach((node) => {
+    const instance = resourceFrame.components.find((component) => component.id === node.dataset.id)
+    if (!instance) return
+
+    const textContent = node.querySelector<HTMLElement>('.hmi-text-content[contenteditable="true"]')
+    textContent?.addEventListener('pointerdown', (event) => {
+      event.stopPropagation()
+    })
+    textContent?.addEventListener('input', () => {
+      if (instance.type !== 'text') return
+      instance.text = textFromEditable(textContent)
+      applyTextAutoSize(instance)
+      updateRenderedObjectNode(instance)
+      renderInspector()
+      saveActiveDocument(`text-content:${instance.id}`)
+    })
+    textContent?.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        commitTextEditing()
+      }
+    })
+    textContent?.addEventListener('blur', () => {
+      if (editingTextComponentId === instance.id) commitTextEditing()
+    })
+
+    node.addEventListener('pointerdown', (event) => {
+      const target = event.target as HTMLElement
+      if (target.closest('.resize-edge')) return
+      if (editingTextComponentId === instance.id) return
+      if (editingTextComponentId && editingTextComponentId !== instance.id) {
+        commitTextEditing()
+      }
+      if (instance.type === 'text' && activeEditorTool === 'text') {
+        event.preventDefault()
+        event.stopPropagation()
+        setActiveEditorTool('select')
+        startTextEditing(instance)
+        return
+      }
+      if (activeEditorTool === 'rectangle') {
+        startRectangleCreation(event)
+        return
+      }
+
+      const selectionModifier = hasSelectionModifier(event)
+      const remainsSelected = selectComponentForCanvas(instance, event)
+      syncSelectionDomClasses()
+      renderLayerPanel()
+      renderInspector()
+      if (!remainsSelected || selectionModifier) return
+
+      startComponentPointerInteraction(event, instance)
+    })
+
+    node.addEventListener('dblclick', (event) => {
+      if (instance.type !== 'text') return
+      if ((event.target as HTMLElement).closest('.resize-edge')) return
+      event.preventDefault()
+      event.stopPropagation()
+      startTextEditing(instance)
+    })
+
+    node.querySelectorAll<HTMLElement>('.resize-edge').forEach((edge) => {
+      edge.addEventListener('pointerdown', (event) => {
+        event.stopPropagation()
+        if (editingTextComponentId) commitTextEditing()
+        selectOnly('component', instance.id)
+        startResize(event, instance, edge.dataset.edge as ResizeEdge)
+      })
+    })
+  })
+}
+
 function updateRenderedObjectNode(object: HmiCanvasObject) {
   const kind = 'fill' in object ? 'frame' : 'component'
   const selector = kind === 'frame' ? `[data-frame-id="${object.id}"]` : `[data-id="${object.id}"]`
   const node = document.querySelector<HTMLElement>(selector)
   if (!node) return
 
-  node.style.left = `${object.x}px`
-  node.style.top = `${object.y}px`
+  const resourceFrame = activeResourceFrame()
+  const resourceComponent =
+    kind === 'component' && resourceFrame?.components.some((component) => component.id === object.id)
+      ? resourceFrame
+      : null
+
+  node.style.left = `${resourceComponent ? object.x - resourceComponent.x : object.x}px`
+  node.style.top = `${resourceComponent ? object.y - resourceComponent.y : object.y}px`
   node.style.width = `${object.width}px`
   node.style.height = `${object.height}px`
   if (kind === 'component') {
@@ -4123,6 +6905,136 @@ function updateRenderedObjectNode(object: HmiCanvasObject) {
 
 function updateRenderedObjects(objects: HmiCanvasObject[]) {
   objects.forEach(updateRenderedObjectNode)
+}
+
+function updateInspectorNumberField(id: string, value: number) {
+  const field = document.getElementById(id) as HTMLInputElement | null
+  if (!field) return
+
+  const nextValue = String(Math.round(value))
+  if (field.value !== nextValue) field.value = nextValue
+}
+
+function updateInspectorGeometryFields(object: HmiCanvasObject) {
+  if ('fill' in object) {
+    if (isOverlayFrame(object)) {
+      updateInspectorNumberField('overlayFrameX', object.x)
+      updateInspectorNumberField('overlayFrameY', object.y)
+      updateInspectorNumberField('overlayFrameWidth', object.width)
+      updateInspectorNumberField('overlayFrameHeight', object.height)
+      return
+    }
+
+    if (isShellFrame(object)) {
+      updateInspectorNumberField('shellFrameX', object.x)
+      updateInspectorNumberField('shellFrameY', object.y)
+      updateInspectorNumberField('shellFrameWidth', object.width)
+      updateInspectorNumberField('shellFrameHeight', object.height)
+      return
+    }
+
+    updateInspectorNumberField('frameX', object.x)
+    updateInspectorNumberField('frameY', object.y)
+    updateInspectorNumberField('frameWidth', object.width)
+    updateInspectorNumberField('frameHeight', object.height)
+    return
+  }
+
+  const parentFrame = object.frameId
+    ? editorFrameInstances().find((frameInstance) => frameInstance.id === object.frameId) ?? null
+    : null
+  updateInspectorNumberField('propX', parentFrame ? object.x - parentFrame.x : object.x)
+  updateInspectorNumberField('propY', parentFrame ? object.y - parentFrame.y : object.y)
+  updateInspectorNumberField('propWidth', object.width)
+  updateInspectorNumberField('propHeight', object.height)
+}
+
+function resizeEdgeAffectsRight(edge: ResizeEdge) {
+  return edge === 'right' || edge === 'top-right' || edge === 'bottom-right'
+}
+
+function resizeEdgeAffectsBottom(edge: ResizeEdge) {
+  return edge === 'bottom' || edge === 'bottom-right' || edge === 'bottom-left'
+}
+
+function resizeEdgeAffectsLeft(edge: ResizeEdge) {
+  return edge === 'left' || edge === 'top-left' || edge === 'bottom-left'
+}
+
+function resizeEdgeAffectsTop(edge: ResizeEdge) {
+  return edge === 'top' || edge === 'top-left' || edge === 'top-right'
+}
+
+function nearestSnapCandidate(value: number, candidates: number[], threshold: number) {
+  let snapped: number | undefined
+  let bestDistance = Number.POSITIVE_INFINITY
+
+  candidates.forEach((candidate) => {
+    const distance = Math.abs(candidate - value)
+    if (distance <= threshold && distance < bestDistance) {
+      snapped = candidate
+      bestDistance = distance
+    }
+  })
+
+  return snapped
+}
+
+function snapComponentResizeToFrame(
+  rect: { x: number; y: number; width: number; height: number },
+  edge: ResizeEdge,
+  frame: HmiEditableFrame | null,
+  minWidth: number,
+  minHeight: number
+) {
+  if (!frame) return { rect, guideX: undefined as number | undefined, guideY: undefined as number | undefined }
+
+  const threshold = 8 / canvasScale
+  const next = { ...rect }
+  const xCandidates = [frame.x, frame.x + frame.width]
+  const yCandidates = [frame.y, frame.y + frame.height]
+  let guideX: number | undefined
+  let guideY: number | undefined
+
+  if (resizeEdgeAffectsRight(edge)) {
+    const right = next.x + next.width
+    const snappedRight = nearestSnapCandidate(right, xCandidates, threshold)
+    if (snappedRight !== undefined && snappedRight - next.x >= minWidth) {
+      next.width = Math.round(snappedRight - next.x)
+      guideX = snappedRight
+    }
+  } else if (resizeEdgeAffectsLeft(edge)) {
+    const right = next.x + next.width
+    const snappedLeft = nearestSnapCandidate(next.x, xCandidates, threshold)
+    if (snappedLeft !== undefined && right - snappedLeft >= minWidth) {
+      next.x = Math.round(snappedLeft)
+      next.width = Math.round(right - snappedLeft)
+      guideX = snappedLeft
+    }
+  }
+
+  if (resizeEdgeAffectsBottom(edge)) {
+    const bottom = next.y + next.height
+    const snappedBottom = nearestSnapCandidate(bottom, yCandidates, threshold)
+    if (snappedBottom !== undefined && snappedBottom - next.y >= minHeight) {
+      next.height = Math.round(snappedBottom - next.y)
+      guideY = snappedBottom
+    }
+  } else if (resizeEdgeAffectsTop(edge)) {
+    const bottom = next.y + next.height
+    const snappedTop = nearestSnapCandidate(next.y, yCandidates, threshold)
+    if (snappedTop !== undefined && bottom - snappedTop >= minHeight) {
+      next.y = Math.round(snappedTop)
+      next.height = Math.round(bottom - snappedTop)
+      guideY = snappedTop
+    }
+  }
+
+  return {
+    rect: next,
+    guideX,
+    guideY,
+  }
 }
 
 function cancelLayerClick() {
@@ -4139,20 +7051,592 @@ function scheduleLayerClick(action: () => void) {
   }, 180)
 }
 
+function systemShellKindLabel(kind: SystemShellItemKind) {
+  if (kind === 'dock') return 'Dock'
+  if (kind === 'globalBack') return 'Back'
+  if (kind === 'globalHome') return 'Home'
+  if (kind === 'shortcut') return 'Shortcut'
+  if (kind === 'custom') return 'Custom'
+  return 'Status'
+}
+
+function systemShellVisibilityLabel(visibility: SystemShellVisibility) {
+  if (visibility === 'perFrame') return '按 Frame'
+  if (visibility === 'hidden') return '隐藏'
+  return '始终'
+}
+
+function overlayResourceMeta(resource: OverlayResource) {
+  if (resource.kind === 'popupLibrary') return `${popupDefinitions.length} popups`
+  if (resource.kind === 'toast') return 'Toast'
+  if (resource.kind === 'notification') return '通知'
+  const overlayFrame = overlayFrameForResource(resource.id)
+  if (resource.kind === 'quickControls' && overlayFrame) {
+    return `${Math.round(overlayFrame.width)} × ${Math.round(overlayFrame.height)}`
+  }
+  if (resource.kind === 'quickControls') return '面板'
+  return 'Custom'
+}
+
+function overlayResourceOptions(selectedId?: string) {
+  const resources = overlayResources.length > 0 ? overlayResources : cloneOverlayResources(DEFAULT_OVERLAY_RESOURCES)
+  const normalizedSelectedId = normalizeOverlayResourceId(selectedId)
+  return resources
+    .map(
+      (resource) => `
+        <option value="${escapeHtml(resource.id)}"${resource.id === normalizedSelectedId ? ' selected' : ''}>
+          ${escapeHtml(resource.name)} · ${escapeHtml(overlayResourceMeta(resource))}
+        </option>
+      `
+    )
+    .join('')
+}
+
+function shellContainerInteractionForEditor(shellFrame: HmiShellFrame) {
+  return (
+    normalizeShellContainerInteraction(shellFrame.containerInteraction, shellFrame.role) ?? {
+      trigger: 'dragDown',
+      action: 'openOverlay',
+      overlayId: defaultQuickControlsOverlayId(),
+      enabled: false,
+      threshold: DEFAULT_SHELL_DRAG_THRESHOLD,
+    }
+  )
+}
+
+function shellFrameForItem(item: SystemShellItem) {
+  const role = shellRoleForItem(item)
+  return role ? shellFrameForRole(role) : null
+}
+
+function expandableResourceArrow(isExpanded: boolean, label: string) {
+  return `
+    <button
+      class="resource-enter-arrow resource-expand-toggle${isExpanded ? ' is-expanded' : ''}"
+      type="button"
+      aria-label="${escapeHtml(label)}"
+      aria-expanded="${isExpanded ? 'true' : 'false'}"
+      data-resource-expand="true"
+    >${isExpanded ? '⌄' : '&rsaquo;'}</button>
+  `
+}
+
+function staticResourceArrow() {
+  return '<span class="resource-enter-arrow" aria-hidden="true">&rsaquo;</span>'
+}
+
+function renderResourceComponentChildRows(
+  resourceFrame: HmiResourceFrame | null,
+  ownerSurface: Extract<HmiEditorSurface, 'systemShell' | 'overlay'>,
+  ownerId: string
+) {
+  if (!resourceFrame) return ''
+
+  const ownerAttributes = `data-resource-owner-surface="${ownerSurface}" data-resource-owner-id="${escapeHtml(ownerId)}"`
+  if (resourceFrame.components.length === 0) {
+    return `<div class="empty-layer" ${ownerAttributes}>暂无内部元素</div>`
+  }
+
+  return renderComponentRowsForScope(resourceFrame.components, 'child', ownerAttributes)
+}
+
+function renderSystemShellRows() {
+  return systemShellItems
+    .map((item) => {
+      const role = shellRoleForItem(item)
+      const shellFrame = shellFrameForItem(item)
+      const isEnabled = item.enabled && (role ? shellFrame?.enabled !== false : true)
+      const canExpand = !!shellFrame
+      const isExpanded = canExpand && expandedSystemShellItemIds.has(item.id)
+      const arrow = canExpand
+        ? expandableResourceArrow(isExpanded, `${isExpanded ? '收起' : '展开'}${item.name}`)
+        : staticResourceArrow()
+      const childRows = isExpanded ? renderResourceComponentChildRows(shellFrame, 'systemShell', item.id) : ''
+
+      return `
+        <div class="layer-item${isEnabled ? '' : ' is-muted'}${activeEditorSurface === 'systemShell' && activeSystemShellItemId === item.id ? ' is-active' : ''}" role="button" tabindex="0" data-shell-id="${escapeHtml(item.id)}" data-shell-kind="${escapeHtml(item.kind)}">
+          <span class="layer-icon">◆</span>
+          <span class="layer-name">${escapeHtml(item.name)}</span>
+          ${arrow}
+        </div>
+        ${childRows}
+      `
+    })
+    .join('')
+}
+
+function renderOverlayRows() {
+  return overlayResources
+    .map((resource) => {
+      const overlayFrame = overlayFrameForResource(resource.id)
+      const canExpand = !!overlayFrame
+      const isExpanded = canExpand && expandedOverlayResourceIds.has(resource.id)
+      const arrow = canExpand
+        ? expandableResourceArrow(isExpanded, `${isExpanded ? '收起' : '展开'}${resource.name}`)
+        : staticResourceArrow()
+      const childRows = isExpanded ? renderResourceComponentChildRows(overlayFrame, 'overlay', resource.id) : ''
+
+      return `
+        <div class="layer-item${resource.enabled ? '' : ' is-muted'}${activeEditorSurface === 'overlay' && activeOverlayResourceId === resource.id ? ' is-active' : ''}" role="button" tabindex="0" data-overlay-id="${escapeHtml(resource.id)}" data-overlay-kind="${escapeHtml(resource.kind)}">
+          <span class="layer-icon">◈</span>
+          <span class="layer-name">${escapeHtml(resource.name)}</span>
+          ${arrow}
+        </div>
+        ${childRows}
+      `
+    })
+    .join('')
+}
+
+function moveArrayItem<T>(items: T[], fromIndex: number, toIndex: number) {
+  if (fromIndex < 0 || fromIndex >= items.length) return false
+  let nextIndex = Math.max(0, Math.min(toIndex, items.length))
+  if (fromIndex < nextIndex) nextIndex -= 1
+  if (fromIndex === nextIndex) return false
+
+  const [item] = items.splice(fromIndex, 1)
+  items.splice(nextIndex, 0, item)
+  return true
+}
+
+function sidebarDropPosition(event: DragEvent, row: HTMLElement) {
+  const rect = row.getBoundingClientRect()
+  return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+}
+
+function clearSidebarDropIndicators(container?: HTMLElement | null) {
+  const root = container ?? document
+  root.querySelectorAll<HTMLElement>('.is-drop-before, .is-drop-after, .is-dragging').forEach((row) => {
+    row.classList.remove('is-drop-before', 'is-drop-after', 'is-dragging')
+  })
+}
+
+function showSidebarDropIndicator(row: HTMLElement, position: 'before' | 'after') {
+  const container = row.parentElement
+  clearSidebarDropIndicators(container)
+  row.classList.add(position === 'before' ? 'is-drop-before' : 'is-drop-after')
+}
+
+function finishSidebarReorder() {
+  clearSidebarDropIndicators()
+  sidebarReorderState = null
+}
+
+function bindPageReordering(pageRows: HTMLElement) {
+  pageRows.querySelectorAll<HTMLElement>('[data-page-id]').forEach((row) => {
+    row.draggable = canEditDocument()
+
+    row.addEventListener('dragstart', (event) => {
+      if (!canEditDocument()) {
+        event.preventDefault()
+        showReadOnlyNotice()
+        return
+      }
+
+      const pageId = row.dataset.pageId ?? ''
+      if (!pageId) {
+        event.preventDefault()
+        return
+      }
+
+      cancelLayerClick()
+      closePageContextMenu()
+      sidebarReorderState = { kind: 'page', id: pageId }
+      row.classList.add('is-dragging')
+      event.dataTransfer?.setData('text/plain', pageId)
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+    })
+
+    row.addEventListener('dragover', (event) => {
+      if (sidebarReorderState?.kind !== 'page' || sidebarReorderState.id === row.dataset.pageId) return
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+      showSidebarDropIndicator(row, sidebarDropPosition(event, row))
+    })
+
+    row.addEventListener('dragleave', (event) => {
+      if (row.contains(event.relatedTarget as Node | null)) return
+      row.classList.remove('is-drop-before', 'is-drop-after')
+    })
+
+    row.addEventListener('drop', (event) => {
+      if (sidebarReorderState?.kind !== 'page') return
+      event.preventDefault()
+      const fromIndex = pages.findIndex((page) => page.id === sidebarReorderState?.id)
+      const targetIndex = pages.findIndex((page) => page.id === row.dataset.pageId)
+      const insertIndex = sidebarDropPosition(event, row) === 'after' ? targetIndex + 1 : targetIndex
+
+      if (moveArrayItem(pages, fromIndex, insertIndex)) {
+        renderAll()
+      } else {
+        clearSidebarDropIndicators(pageRows)
+      }
+      sidebarReorderState = null
+    })
+
+    row.addEventListener('dragend', finishSidebarReorder)
+  })
+}
+
+function bindFrameReordering(layerRows: HTMLElement) {
+  layerRows.querySelectorAll<HTMLElement>('[data-layer-kind="frame"][data-layer-id]').forEach((row) => {
+    row.draggable = canEditDocument()
+
+    row.addEventListener('dragstart', (event) => {
+      if (!canEditDocument()) {
+        event.preventDefault()
+        showReadOnlyNotice()
+        return
+      }
+
+      const frameId = row.dataset.layerId ?? ''
+      if (!frameId) {
+        event.preventDefault()
+        return
+      }
+
+      cancelLayerClick()
+      sidebarReorderState = { kind: 'frame', id: frameId }
+      row.classList.add('is-dragging')
+      event.dataTransfer?.setData('text/plain', frameId)
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+    })
+
+    row.addEventListener('dragover', (event) => {
+      if (sidebarReorderState?.kind !== 'frame' || sidebarReorderState.id === row.dataset.layerId) return
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+      showSidebarDropIndicator(row, sidebarDropPosition(event, row))
+    })
+
+    row.addEventListener('dragleave', (event) => {
+      if (row.contains(event.relatedTarget as Node | null)) return
+      row.classList.remove('is-drop-before', 'is-drop-after')
+    })
+
+    row.addEventListener('drop', (event) => {
+      if (sidebarReorderState?.kind !== 'frame') return
+      event.preventDefault()
+      const fromIndex = frameInstances.findIndex((frame) => frame.id === sidebarReorderState?.id)
+      const targetIndex = frameInstances.findIndex((frame) => frame.id === row.dataset.layerId)
+      const insertIndex = sidebarDropPosition(event, row) === 'after' ? targetIndex + 1 : targetIndex
+
+      if (moveArrayItem(frameInstances, fromIndex, insertIndex)) {
+        renderAll()
+      } else {
+        clearSidebarDropIndicators(layerRows)
+      }
+      sidebarReorderState = null
+    })
+
+    row.addEventListener('dragend', finishSidebarReorder)
+  })
+}
+
+function componentLayerRowClass(component: HmiComponentInstance, depth: 'root' | 'child' | 'grandchild') {
+  const depthClass = depth === 'grandchild' ? ' is-grandchild' : depth === 'child' ? ' is-child' : ''
+  return `layer-item${depthClass}${isSelected('component', component.id) ? ' is-active' : ''}`
+}
+
+function renderComponentLayerRow(
+  component: HmiComponentInstance,
+  depth: 'root' | 'child' | 'grandchild',
+  extraAttributes = ''
+) {
+  return `
+    <div
+      class="${componentLayerRowClass(component, depth)}"
+      role="button"
+      tabindex="0"
+      data-layer-kind="component"
+      data-layer-id="${escapeHtml(component.id)}"
+      data-layer-scope="${escapeHtml(componentScopeId(component))}"
+      ${extraAttributes}
+    >
+      <span class="layer-icon">◇</span>
+      <span class="layer-name">${escapeHtml(component.name)}</span>
+    </div>
+  `
+}
+
+function renderComponentRowsForScope(scopeComponents: HmiComponentInstance[], depth: 'root' | 'child', extraAttributes = '') {
+  const seenGroups = new Set<string>()
+  const rows: string[] = []
+  const displayComponents = [...scopeComponents].reverse()
+
+  displayComponents.forEach((component) => {
+    if (!component.groupId) {
+      rows.push(renderComponentLayerRow(component, depth, extraAttributes))
+      return
+    }
+
+    if (seenGroups.has(component.groupId)) return
+    seenGroups.add(component.groupId)
+    const groupMembers = displayComponents.filter((item) => item.groupId === component.groupId)
+    const groupSelected = groupMembers.length > 0 && groupMembers.every((item) => isSelected('component', item.id))
+    rows.push(`
+      <div
+        class="layer-item is-group${depth === 'child' ? ' is-child' : ''}${groupSelected ? ' is-active' : ''}"
+        role="button"
+        tabindex="0"
+        data-layer-kind="group"
+        data-layer-id="${escapeHtml(component.groupId)}"
+        data-layer-scope="${escapeHtml(componentScopeId(component))}"
+        ${extraAttributes}
+      >
+        <span class="layer-icon">▤</span>
+        <span class="layer-name">${escapeHtml(componentGroupName(component))}</span>
+      </div>
+    `)
+    groupMembers.forEach((member) => {
+      rows.push(renderComponentLayerRow(member, depth === 'child' ? 'grandchild' : 'child', extraAttributes))
+    })
+  })
+
+  return rows.join('')
+}
+
+function componentIdsForLayerRow(row: HTMLElement) {
+  const kind = row.dataset.layerKind
+  const id = row.dataset.layerId ?? ''
+  const scopeId = row.dataset.layerScope
+  if (kind === 'group') return groupSelectionKeys(id, scopeId)
+    .map(parseTargetKey)
+    .filter((target): target is Exclude<SelectionTarget, null> => !!target && target.kind === 'component')
+    .map((target) => target.id)
+  if (kind === 'component') return id ? [id] : []
+  return []
+}
+
+function rewriteComponentScopeOrder(scopeId: string, orderedScopeIds: string[]) {
+  const componentMap = new Map(editorComponentInstances().map((component) => [component.id, component]))
+  const nextScopeComponents = orderedScopeIds
+    .map((id) => componentMap.get(id))
+    .filter((component): component is HmiComponentInstance => !!component)
+  let scopeIndex = 0
+  const components = editorComponentInstances()
+
+  components.forEach((component, index) => {
+    if (componentScopeId(component) !== scopeId) return
+    const replacement = nextScopeComponents[scopeIndex]
+    if (replacement) components[index] = replacement
+    scopeIndex += 1
+  })
+}
+
+function moveComponentLayerBlock(sourceIds: string[], targetIds: string[], position: 'before' | 'after') {
+  if (sourceIds.length === 0 || targetIds.length === 0) return false
+  const components = editorComponentInstances()
+  const firstSource = components.find((component) => sourceIds.includes(component.id))
+  const firstTarget = components.find((component) => targetIds.includes(component.id))
+  if (!firstSource || !firstTarget) return false
+  const scopeId = componentScopeId(firstSource)
+  if (componentScopeId(firstTarget) !== scopeId) return false
+
+  const scopeIds = components.filter((component) => componentScopeId(component) === scopeId).map((component) => component.id)
+  const sourceSet = new Set(sourceIds)
+  const movingIds = scopeIds.filter((id) => sourceSet.has(id))
+  const remainingIds = scopeIds.filter((id) => !sourceSet.has(id))
+  const targetIndexes = targetIds
+    .map((id) => remainingIds.indexOf(id))
+    .filter((index) => index >= 0)
+  if (targetIndexes.length === 0) return false
+  const targetStart = Math.min(...targetIndexes)
+  const targetEnd = Math.max(...targetIndexes)
+  const insertIndex = position === 'before' ? targetEnd + 1 : targetStart
+
+  remainingIds.splice(insertIndex, 0, ...movingIds)
+  if (remainingIds.join('|') === scopeIds.join('|')) return false
+  rewriteComponentScopeOrder(scopeId, remainingIds)
+  return true
+}
+
+function bindComponentReordering(layerRows: HTMLElement) {
+  layerRows.querySelectorAll<HTMLElement>('[data-layer-kind="component"][data-layer-id], [data-layer-kind="group"][data-layer-id]').forEach((row) => {
+    row.draggable = canEditDocument()
+
+    row.addEventListener('dragstart', (event) => {
+      if (!canEditDocument()) {
+        event.preventDefault()
+        showReadOnlyNotice()
+        return
+      }
+
+      const ids = componentIdsForLayerRow(row)
+      if (ids.length === 0) {
+        event.preventDefault()
+        return
+      }
+
+      cancelLayerClick()
+      sidebarReorderState = { kind: 'component' as SidebarReorderKind, id: ids.join('|') }
+      row.classList.add('is-dragging')
+      event.dataTransfer?.setData('text/plain', ids.join('|'))
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+    })
+
+    row.addEventListener('dragover', (event) => {
+      if (sidebarReorderState?.kind !== 'component') return
+      const sourceIds = sidebarReorderState.id.split('|').filter(Boolean)
+      const targetIds = componentIdsForLayerRow(row)
+      if (targetIds.length === 0 || targetIds.some((id) => sourceIds.includes(id))) return
+      const source = editorComponentInstances().find((component) => sourceIds.includes(component.id))
+      const target = editorComponentInstances().find((component) => targetIds.includes(component.id))
+      if (!source || !target || componentScopeId(source) !== componentScopeId(target)) return
+
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+      showSidebarDropIndicator(row, sidebarDropPosition(event, row))
+    })
+
+    row.addEventListener('dragleave', (event) => {
+      if (row.contains(event.relatedTarget as Node | null)) return
+      row.classList.remove('is-drop-before', 'is-drop-after')
+    })
+
+    row.addEventListener('drop', (event) => {
+      if (sidebarReorderState?.kind !== 'component') return
+      event.preventDefault()
+      const sourceIds = sidebarReorderState.id.split('|').filter(Boolean)
+      const targetIds = componentIdsForLayerRow(row)
+      const position = sidebarDropPosition(event, row)
+
+      if (moveComponentLayerBlock(sourceIds, targetIds, position)) {
+        renderAll()
+      } else {
+        clearSidebarDropIndicators(layerRows)
+      }
+      sidebarReorderState = null
+    })
+
+    row.addEventListener('dragend', finishSidebarReorder)
+  })
+}
+
+function toggleExpandedResource(set: Set<string>, id: string) {
+  if (!id) return
+  if (set.has(id)) {
+    set.delete(id)
+  } else {
+    set.add(id)
+  }
+  renderLayerPanel()
+}
+
+function bindResourceExpansionControls(
+  container: HTMLElement,
+  ownerSurface: Extract<HmiEditorSurface, 'systemShell' | 'overlay'>
+) {
+  container.querySelectorAll<HTMLElement>('[data-resource-expand]').forEach((button) => {
+    const row =
+      ownerSurface === 'systemShell'
+        ? button.closest<HTMLElement>('[data-shell-id]')
+        : button.closest<HTMLElement>('[data-overlay-id]')
+    const resourceId = ownerSurface === 'systemShell' ? row?.dataset.shellId : row?.dataset.overlayId
+
+    const toggle = () => {
+      toggleExpandedResource(ownerSurface === 'systemShell' ? expandedSystemShellItemIds : expandedOverlayResourceIds, resourceId ?? '')
+    }
+
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      toggle()
+    })
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      event.preventDefault()
+      event.stopPropagation()
+      toggle()
+    })
+  })
+}
+
+function focusResourceLayerRow(row: HTMLElement) {
+  const ownerSurface = row.dataset.resourceOwnerSurface
+  const ownerId = row.dataset.resourceOwnerId ?? ''
+  if (!ownerId) return
+
+  if (ownerSurface === 'systemShell') {
+    openSystemShellResource(ownerId)
+  } else if (ownerSurface === 'overlay') {
+    openOverlayResource(ownerId)
+  } else {
+    return
+  }
+
+  selectLayerRow(row)
+  renderAll()
+}
+
+function bindResourceChildRows(container: HTMLElement) {
+  container
+    .querySelectorAll<HTMLElement>('[data-resource-owner-surface][data-resource-owner-id][data-layer-id]')
+    .forEach((row) => {
+      row.addEventListener('click', (event) => {
+        if (event.detail > 1) return
+        event.stopPropagation()
+        focusResourceLayerRow(row)
+      })
+      row.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return
+        event.stopPropagation()
+        focusResourceLayerRow(row)
+      })
+    })
+}
+
 function renderLayerPanel() {
   const itemCount = document.getElementById('itemCount')
   const layerRows = document.getElementById('layerRows')
   const pageRows = document.getElementById('pageRows')
-  if (!itemCount || !layerRows || !pageRows) return
+  const systemShellRows = document.getElementById('systemShellRows')
+  const overlayRows = document.getElementById('overlayRows')
+  if (!itemCount || !layerRows || !pageRows || !systemShellRows || !overlayRows) return
 
   const documentName = document.getElementById('editorDocumentName')
   const currentDocument = activeDocument()
   if (documentName) documentName.textContent = currentDocument?.name ?? 'Layers'
 
+  systemShellRows.innerHTML = renderSystemShellRows()
+  bindResourceExpansionControls(systemShellRows, 'systemShell')
+  bindResourceChildRows(systemShellRows)
+  systemShellRows.querySelectorAll<HTMLElement>('[data-shell-id]').forEach((row) => {
+    const openShellResource = () => {
+      openSystemShellResource(row.dataset.shellId ?? '')
+    }
+    row.addEventListener('click', (event) => {
+      if (event.detail > 1) return
+      if ((event.target as HTMLElement | null)?.closest('[data-resource-expand]')) return
+      openShellResource()
+    })
+    row.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') openShellResource()
+    })
+  })
+  overlayRows.innerHTML = renderOverlayRows()
+  bindResourceExpansionControls(overlayRows, 'overlay')
+  bindResourceChildRows(overlayRows)
+  overlayRows.querySelectorAll<HTMLElement>('[data-overlay-id]').forEach((row) => {
+    const openOverlay = () => {
+      openOverlayResource(row.dataset.overlayId ?? '')
+    }
+    row.addEventListener('click', (event) => {
+      if (event.detail > 1) return
+      if ((event.target as HTMLElement | null)?.closest('[data-resource-expand]')) return
+      openOverlay()
+    })
+    row.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') openOverlay()
+    })
+  })
+
+  const isAppContentActive = activeEditorSurface === 'appContent'
+
   pageRows.innerHTML = pages
     .map(
       (page) => `
-        <div class="page-item${page.id === activePageId ? ' is-active' : ''}" role="button" tabindex="0" data-page-id="${page.id}">
+        <div class="page-item${isAppContentActive && page.id === activePageId ? ' is-active' : ''}" role="button" tabindex="0" data-page-id="${page.id}">
           <span class="page-name">${escapeHtml(page.name)}</span>
         </div>
       `
@@ -4183,31 +7667,26 @@ function renderLayerPanel() {
       if (event.key === 'Enter') switchPage(row.dataset.pageId ?? '')
     })
   })
+  bindPageReordering(pageRows)
 
-  const totalItems = frameInstances.length + componentInstances.length
+  const appContentItems = frameInstances.length + componentInstances.length
+  const totalItems = systemShellItems.length + overlayResources.length + pages.length + appContentItems
   itemCount.textContent = `${totalItems} items`
 
-  if (totalItems === 0) {
+  if (appContentItems === 0) {
     layerRows.innerHTML = '<div class="empty-layer">空画板，等待放置组件</div>'
     return
   }
 
   const frameRows = frameInstances
     .map((frame) => {
-      const childRows = componentInstances
-        .filter((component) => component.frameId === frame.id)
-        .map(
-          (component) => `
-            <div class="layer-item is-child${isSelected('component', component.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="component" data-layer-id="${component.id}">
-              <span class="layer-icon">◇</span>
-              <span class="layer-name">${escapeHtml(component.name)}</span>
-            </div>
-          `
-        )
-        .join('')
+      const childRows = renderComponentRowsForScope(
+        componentInstances.filter((component) => component.frameId === frame.id),
+        'child'
+      )
 
       return `
-        <div class="layer-item${isSelected('frame', frame.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="frame" data-layer-id="${frame.id}">
+        <div class="layer-item${isAppContentActive && isSelected('frame', frame.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="frame" data-layer-id="${frame.id}">
           <span class="layer-icon">▣</span>
           <span class="layer-name">${escapeHtml(frame.name)}</span>
         </div>
@@ -4218,25 +7697,20 @@ function renderLayerPanel() {
 
   const componentRows = componentInstances
     .filter((instance) => !instance.frameId)
-    .map(
-      (instance) => `
-        <div class="layer-item${isSelected('component', instance.id) ? ' is-active' : ''}" role="button" tabindex="0" data-layer-kind="component" data-layer-id="${instance.id}">
-          <span class="layer-icon">◇</span>
-          <span class="layer-name">${escapeHtml(instance.name)}</span>
-        </div>
-      `
-    )
-    .join('')
+  const componentRowsHtml = renderComponentRowsForScope(componentRows, 'root')
 
-  layerRows.innerHTML = `${frameRows}${componentRows}`
+  layerRows.innerHTML = `${frameRows}${componentRowsHtml}`
 
   layerRows.querySelectorAll<HTMLElement>('[data-layer-id]').forEach((row) => {
     row.addEventListener('click', (event) => {
       if (event.detail > 1) return
-      const kind = row.dataset.layerKind === 'frame' ? 'frame' : 'component'
       scheduleLayerClick(() => {
-        selectOnly(kind, row.dataset.layerId ?? '')
-        renderAll()
+        const wasResourceEditor = isResourceEditorSurface()
+        activateAppContentSurface()
+        if (wasResourceEditor) restoreOrInitializeCanvasViewForPage(activePageId)
+        selectLayerRow(row)
+        if (wasResourceEditor) renderSystemShellEditorLayer()
+        renderSelectionUi()
       })
     })
     row.addEventListener('dblclick', (event) => {
@@ -4245,11 +7719,16 @@ function renderLayerPanel() {
     })
     row.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return
-      const kind = row.dataset.layerKind === 'frame' ? 'frame' : 'component'
-      selectOnly(kind, row.dataset.layerId ?? '')
-      renderAll()
+      const wasResourceEditor = isResourceEditorSurface()
+      activateAppContentSurface()
+      if (wasResourceEditor) restoreOrInitializeCanvasViewForPage(activePageId)
+      selectLayerRow(row)
+      if (wasResourceEditor) renderSystemShellEditorLayer()
+      renderSelectionUi()
     })
   })
+  bindFrameReordering(layerRows)
+  bindComponentReordering(layerRows)
 }
 
 function mountRenameInput(row: HTMLElement, nameNode: HTMLElement, initialName: string, onCommit: (name: string) => void) {
@@ -4362,29 +7841,72 @@ function deletePage(pageId: string) {
   const wasActivePage = activePageId === pageId
   cleanPagePrototypeInteractions(pageId)
   pages.splice(pageIndex, 1)
+  removePageCanvasViewState(pageId)
   closePageContextMenu()
 
   if (wasActivePage) {
     const nextPage = pages[Math.min(pageIndex, pages.length - 1)]
-    switchPage(nextPage.id)
+    switchPage(nextPage.id, { rememberCurrentView: false })
     return
   }
 
   renderAll()
 }
 
+function selectLayerRow(row: HTMLElement) {
+  const kind = row.dataset.layerKind
+  const id = row.dataset.layerId ?? ''
+  if (!id) return
+
+  if (kind === 'frame') {
+    selectOnly('frame', id)
+    return
+  }
+
+  if (kind === 'group') {
+    const keys = groupSelectionKeys(id, row.dataset.layerScope)
+    if (keys.length > 0) setSelection(keys)
+    return
+  }
+
+  selectOnly('component', id)
+}
+
+function selectComponentForCanvas(component: HmiComponentInstance, event: MouseEvent | PointerEvent) {
+  return selectPointTarget('component', component.id, event)
+}
+
 function beginRenameLayer(event: Event, row: HTMLElement) {
   event.preventDefault()
   event.stopPropagation()
 
-  const kind = row.dataset.layerKind === 'frame' ? 'frame' : 'component'
+  const kind =
+    row.dataset.layerKind === 'frame'
+      ? 'frame'
+      : row.dataset.layerKind === 'group'
+        ? 'group'
+        : 'component'
   const id = row.dataset.layerId ?? ''
+  const nameNode = row.querySelector<HTMLElement>('.layer-name')
+  if (!nameNode) return
+
+  if (kind === 'group') {
+    const members = groupedComponents(id, row.dataset.layerScope)
+    const first = members[0]
+    if (!first) return
+    mountRenameInput(row, nameNode, componentGroupName(first), (name) => {
+      members.forEach((component) => {
+        component.groupName = name
+      })
+    })
+    return
+  }
+
   const target =
     kind === 'frame'
       ? frameInstances.find((frame) => frame.id === id)
       : componentInstances.find((component) => component.id === id)
-  const nameNode = row.querySelector<HTMLElement>('.layer-name')
-  if (!target || !nameNode) return
+  if (!target) return
 
   mountRenameInput(row, nameNode, target.name, (name) => {
     target.name = name
@@ -4397,6 +7919,7 @@ function deleteSelectedTargets() {
     return
   }
 
+  const resourceFrame = activeResourceFrame()
   const selectedKeys = Array.from(selectedTargetKeys)
   const selectedFrameIds = selectedKeys
     .map(parseTargetKey)
@@ -4407,16 +7930,22 @@ function deleteSelectedTargets() {
     .filter((target): target is Exclude<SelectionTarget, null> => !!target && target.kind === 'component')
     .map((target) => target.id)
 
+  if (!resourceFrame) {
   for (let frameIndex = frameInstances.length - 1; frameIndex >= 0; frameIndex -= 1) {
     if (selectedFrameIds.includes(frameInstances[frameIndex].id)) {
       frameInstances.splice(frameIndex, 1)
     }
   }
+  }
 
-  for (let componentIndex = componentInstances.length - 1; componentIndex >= 0; componentIndex -= 1) {
-    const component = componentInstances[componentIndex]
-    if (selectedComponentIds.includes(component.id) || (component.frameId && selectedFrameIds.includes(component.frameId))) {
-      componentInstances.splice(componentIndex, 1)
+  const components = editorComponentInstances()
+  for (let componentIndex = components.length - 1; componentIndex >= 0; componentIndex -= 1) {
+    const component = components[componentIndex]
+    if (
+      selectedComponentIds.includes(component.id) ||
+      (!resourceFrame && component.frameId && selectedFrameIds.includes(component.frameId))
+    ) {
+      components.splice(componentIndex, 1)
     }
   }
 
@@ -4424,13 +7953,929 @@ function deleteSelectedTargets() {
   renderAll()
 }
 
+function selectedClipboardObjects() {
+  const frames = selectedFramesInEditor()
+  const selectedFrameIds = new Set(frames.map((frame) => frame.id))
+  const components = selectedComponentsInEditor().filter(
+    (component) => !component.frameId || !selectedFrameIds.has(component.frameId)
+  )
+  const frameChildren = isResourceEditorSurface()
+    ? []
+    : componentInstances.filter((component) => component.frameId && selectedFrameIds.has(component.frameId))
+
+  return {
+    frames,
+    components: [...components, ...frameChildren],
+  }
+}
+
+function copySelectedObjects() {
+  const { frames, components } = selectedClipboardObjects()
+  if (frames.length === 0 && components.length === 0) return false
+
+  editorClipboard = {
+    surface: activeEditorSurface,
+    frames: JSON.parse(JSON.stringify(frames)) as HmiFrameInstance[],
+    components: JSON.parse(JSON.stringify(components)) as HmiComponentInstance[],
+  }
+  clipboardPasteCount = 0
+  return true
+}
+
+function removeComponentsByIds(componentIds: string[]) {
+  if (componentIds.length === 0) return
+
+  const idSet = new Set(componentIds)
+  const components = editorComponentInstances()
+  for (let index = components.length - 1; index >= 0; index -= 1) {
+    if (idSet.has(components[index].id)) components.splice(index, 1)
+  }
+}
+
+function cutSelectedObjects() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  if (!copySelectedObjects()) return
+  deleteSelectedTargets()
+}
+
+function pastedComponentName(name: string) {
+  return name.endsWith(' Copy') ? name : `${name} Copy`
+}
+
+function cloneComponentForDuplicate(
+  component: HmiComponentInstance,
+  options: {
+    offset: number
+    frameIdMap?: Map<string, string>
+    groupIdMap?: Map<string, string>
+  }
+) {
+  const copy = JSON.parse(JSON.stringify(component)) as HmiComponentInstance
+  copy.id = crypto.randomUUID()
+  copy.name = pastedComponentName(copy.name)
+  copy.x += options.offset
+  copy.y += options.offset
+
+  if (copy.frameId && options.frameIdMap?.has(copy.frameId)) {
+    copy.frameId = options.frameIdMap.get(copy.frameId) ?? copy.frameId
+  } else if (!isResourceEditorSurface()) {
+    copy.frameId = null
+  }
+
+  if (copy.groupId) {
+    if (!options.groupIdMap?.has(copy.groupId)) {
+      options.groupIdMap?.set(copy.groupId, crypto.randomUUID())
+    }
+    copy.groupId = options.groupIdMap?.get(copy.groupId)
+  }
+
+  return copy
+}
+
+function pasteClipboardObjects() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+  if (!editorClipboard || (editorClipboard.frames.length === 0 && editorClipboard.components.length === 0)) return
+
+  clipboardPasteCount += 1
+  const offset = clipboardPasteCount * PASTE_OFFSET_STEP
+  const frameIdMap = new Map<string, string>()
+  const groupIdMap = new Map<string, string>()
+  const pastedFrames = editorClipboard.frames.map((frame) => {
+    const copy: HmiFrameInstance = {
+      ...frame,
+      id: crypto.randomUUID(),
+      name: pastedComponentName(frame.name),
+      x: frame.x + offset,
+      y: frame.y + offset,
+    }
+    frameIdMap.set(frame.id, copy.id)
+    return copy
+  })
+  const pastedComponents = editorClipboard.components.map((component) => {
+    const copy = cloneComponentForDuplicate(component, { offset, frameIdMap, groupIdMap })
+    if (!copy.frameId) syncComponentFrameMembership(copy)
+    return copy
+  })
+
+  if (isResourceEditorSurface()) {
+    editorComponentInstances().push(...pastedComponents)
+  } else {
+    frameInstances.push(...pastedFrames)
+    componentInstances.push(...pastedComponents)
+  }
+  setSelection([
+    ...pastedFrames.map((frame) => targetKey('frame', frame.id)),
+    ...pastedComponents
+      .filter((component) => !component.frameId || !frameIdMap.size || !pastedFrames.some((frame) => frame.id === component.frameId))
+      .map((component) => targetKey('component', component.id)),
+  ].filter(Boolean))
+  renderAll()
+}
+
+function duplicateSelectedObjects(offset = PASTE_OFFSET_STEP) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return []
+  }
+
+  const { frames, components } = selectedClipboardObjects()
+  if (frames.length === 0 && components.length === 0) return []
+
+  const frameIdMap = new Map<string, string>()
+  const groupIdMap = new Map<string, string>()
+  const frameCopies = isResourceEditorSurface()
+    ? []
+    : frames.map((frame) => {
+        const copy: HmiFrameInstance = {
+          ...frame,
+          id: crypto.randomUUID(),
+          name: pastedComponentName(frame.name),
+          x: frame.x + offset,
+          y: frame.y + offset,
+        }
+        frameIdMap.set(frame.id, copy.id)
+        return copy
+      })
+  const componentCopies = components.map((component) => {
+    const copy = cloneComponentForDuplicate(component, { offset, frameIdMap, groupIdMap })
+    if (!copy.frameId) syncComponentFrameMembership(copy)
+    return copy
+  })
+
+  if (isResourceEditorSurface()) {
+    editorComponentInstances().push(...componentCopies)
+  } else {
+    frameInstances.push(...frameCopies)
+    componentInstances.push(...componentCopies)
+  }
+
+  const nextSelection = [
+    ...frameCopies.map((frame) => targetKey('frame', frame.id)),
+    ...componentCopies
+      .filter((component) => !component.frameId || !frameIdMap.size || !frameCopies.some((frame) => frame.id === component.frameId))
+      .map((component) => targetKey('component', component.id)),
+  ]
+  setSelection(nextSelection)
+  renderAll()
+  return currentSelectionObjects()
+}
+
+function existingGroupCount() {
+  return new Set(editorComponentInstances().map((component) => component.groupId).filter(Boolean)).size
+}
+
+function groupSelectedComponents() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const components = selectedComponentsInEditor()
+  if (components.length < 2) return
+  const scopeId = componentScopeId(components[0])
+  if (!components.every((component) => componentScopeId(component) === scopeId)) {
+    window.alert('请先选择同一个 Frame 或同一层级内的组件再编组。')
+    return
+  }
+
+  const groupId = crypto.randomUUID()
+  const groupName = `Group ${existingGroupCount() + 1}`
+  components.forEach((component) => {
+    component.groupId = groupId
+    component.groupName = groupName
+  })
+  setSelection(components.map((component) => targetKey('component', component.id)))
+  renderAll()
+}
+
+function ungroupSelectedComponents() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const components = selectedComponentsInEditor()
+  if (components.length === 0) return
+  const selectedGroupIds = new Set(components.map((component) => component.groupId).filter(Boolean) as string[])
+  editorComponentInstances().forEach((component) => {
+    if (!component.groupId) return
+    if (!selectedGroupIds.has(component.groupId) && !components.some((item) => item.id === component.id)) return
+    component.groupId = undefined
+    component.groupName = undefined
+  })
+  renderAll()
+}
+
+type AlignmentMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+
+function moveCanvasObjectTo(object: HmiCanvasObject, x: number, y: number) {
+  if ('fill' in object) {
+    moveFrameTo(object, x, y)
+    return
+  }
+
+  object.x = x
+  object.y = y
+  syncComponentFrameMembership(object)
+}
+
+function alignSelectedObjects(mode: AlignmentMode) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const objects = currentSelectionObjects()
+  if (objects.length < 2) return
+  const bounds = getObjectBounds(objects)
+
+  objects.forEach((object) => {
+    const nextX =
+      mode === 'left'
+        ? bounds.x
+        : mode === 'center'
+          ? bounds.x + bounds.width / 2 - object.width / 2
+          : mode === 'right'
+            ? bounds.x + bounds.width - object.width
+            : object.x
+    const nextY =
+      mode === 'top'
+        ? bounds.y
+        : mode === 'middle'
+          ? bounds.y + bounds.height / 2 - object.height / 2
+          : mode === 'bottom'
+            ? bounds.y + bounds.height - object.height
+            : object.y
+    moveCanvasObjectTo(object, Math.round(nextX), Math.round(nextY))
+  })
+  renderAll()
+}
+
+function distributeSelectedObjects(axis: 'horizontal' | 'vertical') {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const objects = [...currentSelectionObjects()]
+  if (objects.length < 3) return
+  const sorted = objects.sort((a, b) => axis === 'horizontal' ? a.x - b.x : a.y - b.y)
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+
+  if (axis === 'horizontal') {
+    const span = last.x + last.width - first.x
+    const occupied = sorted.reduce((total, object) => total + object.width, 0)
+    const gap = (span - occupied) / (sorted.length - 1)
+    let cursor = first.x
+    sorted.forEach((object, index) => {
+      if (index === 0 || index === sorted.length - 1) return
+      cursor += sorted[index - 1].width + gap
+      moveCanvasObjectTo(object, Math.round(cursor), object.y)
+    })
+  } else {
+    const span = last.y + last.height - first.y
+    const occupied = sorted.reduce((total, object) => total + object.height, 0)
+    const gap = (span - occupied) / (sorted.length - 1)
+    let cursor = first.y
+    sorted.forEach((object, index) => {
+      if (index === 0 || index === sorted.length - 1) return
+      cursor += sorted[index - 1].height + gap
+      moveCanvasObjectTo(object, object.x, Math.round(cursor))
+    })
+  }
+
+  renderAll()
+}
+
+type ComponentLayerDirection = 'front' | 'forward' | 'backward' | 'back'
+
+function moveSelectedComponentsInLayer(direction: ComponentLayerDirection) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const selectedComponents = selectedComponentsInEditor()
+  const scopeId = selectedComponentScope()
+  if (!scopeId || selectedComponents.length === 0) return
+
+  const selectedIds = new Set(selectedComponents.map((component) => component.id))
+  const orderedIds = editorComponentInstances()
+    .filter((component) => componentScopeId(component) === scopeId)
+    .map((component) => component.id)
+  const selectedOrderedIds = orderedIds.filter((id) => selectedIds.has(id))
+  let nextIds = [...orderedIds]
+
+  if (direction === 'front' || direction === 'back') {
+    nextIds = orderedIds.filter((id) => !selectedIds.has(id))
+    if (direction === 'front') nextIds.push(...selectedOrderedIds)
+    else nextIds.unshift(...selectedOrderedIds)
+  } else if (direction === 'forward') {
+    for (let index = nextIds.length - 2; index >= 0; index -= 1) {
+      if (!selectedIds.has(nextIds[index]) || selectedIds.has(nextIds[index + 1])) continue
+      ;[nextIds[index], nextIds[index + 1]] = [nextIds[index + 1], nextIds[index]]
+    }
+  } else {
+    for (let index = 1; index < nextIds.length; index += 1) {
+      if (!selectedIds.has(nextIds[index]) || selectedIds.has(nextIds[index - 1])) continue
+      ;[nextIds[index - 1], nextIds[index]] = [nextIds[index], nextIds[index - 1]]
+    }
+  }
+
+  if (nextIds.join('|') === orderedIds.join('|')) return
+  rewriteComponentScopeOrder(scopeId, nextIds)
+  renderAll()
+}
+
 function componentFallbackName(instance: HmiComponentInstance) {
   if (instance.type === 'segmentedControl') return '未命名分段选择器'
   if (instance.type === 'text') return '未命名文本'
+  if (instance.type === 'rectangle') return '未命名矩形'
   return '未命名 HTML 组件'
 }
 
+function currentFrameModuleId(frame: HmiFrameInstance) {
+  if (frame.moduleId) return frame.moduleId
+  const page = pages.find((item) => item.frames.some((pageFrame) => pageFrame.id === frame.id))
+  return page?.moduleId
+}
+
+function statusBarShellItem() {
+  return systemShellItems.find((item) => item.kind === 'statusBar')
+}
+
+function bottomDockShellItem() {
+  return systemShellItems.find((item) => item.kind === 'dock')
+}
+
+function frameShowsStatusBar(frame: HmiFrameInstance) {
+  const item = statusBarShellItem()
+  const shellFrame = shellFrameForRole('statusBar')
+  return !!item?.enabled && !!shellFrame?.enabled && systemShell.statusBar.enabled && item.visibility !== 'hidden' && frame.showStatusBar !== false
+}
+
+function frameShowsBottomDock(frame: HmiFrameInstance) {
+  const item = bottomDockShellItem()
+  const shellFrame = shellFrameForRole('bottomDock')
+  return !!item?.enabled && !!shellFrame?.enabled && item.visibility !== 'hidden' && frame.showBottomDock !== false
+}
+
+function renderCurrentFramePopupItems(frame: HmiFrameInstance) {
+  const moduleId = currentFrameModuleId(frame)
+  if (!moduleId) {
+    return '<div class="current-popup-empty">先给当前 Frame 设置所属模块。</div>'
+  }
+
+  const relatedPopups = sortedPopupDefinitions(
+    popupDefinitions.filter((popup) => popup.moduleId === moduleId)
+  ).filter((popup) => popupMatchesQuery(popup, currentFramePopupQuery))
+
+  if (relatedPopups.length === 0) {
+    return `<div class="current-popup-empty">${currentFramePopupQuery.trim() ? '没有匹配的弹窗。' : '该模块还没有弹窗。'}</div>`
+  }
+
+  return relatedPopups
+    .map((popup) => {
+      const buttons = [popup.primaryButton, popup.secondaryButton].filter(Boolean).join(' / ') || '未配置按钮'
+      return `
+        <div class="popup-row">
+          <div class="popup-row-title">
+            <div class="popup-row-name">${escapeHtml(popup.name)}</div>
+            <span class="status-dot ${popupReviewStatusClass(popup.reviewStatus)}">${popupReviewStatusLabel(popup.reviewStatus)}</span>
+          </div>
+          <div class="popup-row-meta">${escapeHtml(popup.title || '未命名标题')}</div>
+          <div class="popup-row-buttons">${escapeHtml(buttons)}</div>
+        </div>
+      `
+    })
+    .join('')
+}
+
+function bindCurrentFramePopupSearch(frame: HmiFrameInstance) {
+  const input = document.getElementById('currentFramePopupSearch') as HTMLInputElement | null
+  const list = document.getElementById('currentFramePopupList')
+  if (!input || !list) return
+
+  input.addEventListener('input', () => {
+    currentFramePopupQuery = input.value
+    list.innerHTML = renderCurrentFramePopupItems(frame)
+  })
+}
+
+type RgbaColor = {
+  r: number
+  g: number
+  b: number
+  a: number
+}
+
+type HsvColor = {
+  h: number
+  s: number
+  v: number
+}
+
+function clampNumber(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max)
+}
+
+function normalizeColorChannel(value: number) {
+  return Math.round(clampNumber(Number.isFinite(value) ? value : 0, 0, 255))
+}
+
+function normalizeAlpha(value: number) {
+  return clampNumber(Number.isFinite(value) ? value : 1, 0, 1)
+}
+
+function rgbaColor(r: number, g: number, b: number, a = 1): RgbaColor {
+  return {
+    r: normalizeColorChannel(r),
+    g: normalizeColorChannel(g),
+    b: normalizeColorChannel(b),
+    a: normalizeAlpha(a),
+  }
+}
+
+function parseColorChannel(value: string) {
+  const trimmed = value.trim()
+  if (trimmed.endsWith('%')) return normalizeColorChannel((Number(trimmed.slice(0, -1)) / 100) * 255)
+  return normalizeColorChannel(Number(trimmed))
+}
+
+function parseColorAlpha(value: string | undefined) {
+  if (!value) return 1
+  const trimmed = value.trim()
+  if (trimmed.endsWith('%')) return normalizeAlpha(Number(trimmed.slice(0, -1)) / 100)
+  return normalizeAlpha(Number(trimmed))
+}
+
+function parseHexColor(value: string): RgbaColor | null {
+  const raw = value.trim().replace(/^#/, '')
+  if (![3, 4, 6, 8].includes(raw.length) || !/^[0-9a-f]+$/i.test(raw)) return null
+
+  const expanded =
+    raw.length === 3 || raw.length === 4
+      ? raw
+          .split('')
+          .map((character) => character + character)
+          .join('')
+      : raw
+  const hasAlpha = expanded.length === 8
+  const r = parseInt(expanded.slice(0, 2), 16)
+  const g = parseInt(expanded.slice(2, 4), 16)
+  const b = parseInt(expanded.slice(4, 6), 16)
+  const a = hasAlpha ? parseInt(expanded.slice(6, 8), 16) / 255 : 1
+  return rgbaColor(r, g, b, a)
+}
+
+function parseColorValue(value: string): RgbaColor | null {
+  const trimmed = value.trim()
+  const lower = trimmed.toLowerCase()
+  if (!trimmed) return null
+  if (lower === 'transparent') return rgbaColor(0, 0, 0, 0)
+  if (lower === 'white') return rgbaColor(255, 255, 255)
+  if (lower === 'black') return rgbaColor(0, 0, 0)
+  if (lower === 'red') return rgbaColor(255, 0, 0)
+  if (lower === 'green') return rgbaColor(0, 128, 0)
+  if (lower === 'blue') return rgbaColor(0, 0, 255)
+
+  if (trimmed.startsWith('#')) return parseHexColor(trimmed)
+
+  const rgbMatch = trimmed.match(/^rgba?\((.+)\)$/i)
+  if (rgbMatch) {
+    const parts = rgbMatch[1].includes(',')
+      ? rgbMatch[1].split(',').map((part) => part.trim())
+      : rgbMatch[1].split(/[\s/]+/).filter(Boolean)
+    if (parts.length >= 3) {
+      return rgbaColor(
+        parseColorChannel(parts[0]),
+        parseColorChannel(parts[1]),
+        parseColorChannel(parts[2]),
+        parseColorAlpha(parts[3])
+      )
+    }
+  }
+
+  return parseHexColor(trimmed)
+}
+
+function colorToHex(color: RgbaColor) {
+  const channelToHex = (value: number) => normalizeColorChannel(value).toString(16).padStart(2, '0')
+  return `#${channelToHex(color.r)}${channelToHex(color.g)}${channelToHex(color.b)}`
+}
+
+function colorToCssValue(color: RgbaColor) {
+  const alpha = normalizeAlpha(color.a)
+  if (alpha >= 0.995) return colorToHex(color)
+  const roundedAlpha = Math.round(alpha * 100) / 100
+  return `rgba(${normalizeColorChannel(color.r)}, ${normalizeColorChannel(color.g)}, ${normalizeColorChannel(color.b)}, ${roundedAlpha})`
+}
+
+function rgbToHsv(color: RgbaColor): HsvColor {
+  const r = color.r / 255
+  const g = color.g / 255
+  const b = color.b / 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const delta = max - min
+  let h = 0
+
+  if (delta !== 0) {
+    if (max === r) h = ((g - b) / delta) % 6
+    else if (max === g) h = (b - r) / delta + 2
+    else h = (r - g) / delta + 4
+    h *= 60
+    if (h < 0) h += 360
+  }
+
+  return {
+    h,
+    s: max === 0 ? 0 : delta / max,
+    v: max,
+  }
+}
+
+function hsvToRgb(color: HsvColor): RgbaColor {
+  const h = ((color.h % 360) + 360) % 360
+  const s = clampNumber(color.s, 0, 1)
+  const v = clampNumber(color.v, 0, 1)
+  const c = v * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = v - c
+  let r = 0
+  let g = 0
+  let b = 0
+
+  if (h < 60) {
+    r = c
+    g = x
+  } else if (h < 120) {
+    r = x
+    g = c
+  } else if (h < 180) {
+    g = c
+    b = x
+  } else if (h < 240) {
+    g = x
+    b = c
+  } else if (h < 300) {
+    r = x
+    b = c
+  } else {
+    r = c
+    b = x
+  }
+
+  return rgbaColor((r + m) * 255, (g + m) * 255, (b + m) * 255)
+}
+
+function colorDisplayText(value: string) {
+  const trimmed = value.trim()
+  const parsed = parseColorValue(trimmed)
+  if (!parsed) return trimmed || '未设置'
+  if (trimmed.toLowerCase() === 'transparent') return 'transparent'
+  return colorToHex(parsed).slice(1).toUpperCase()
+}
+
+function colorOpacityPercent(value: string) {
+  return Math.round((parseColorValue(value)?.a ?? 1) * 100)
+}
+
+function colorSwatchStyle(value: string) {
+  const parsed = parseColorValue(value)
+  return parsed ? `background: ${escapeHtml(colorToCssValue(parsed))};` : 'background: transparent;'
+}
+
+function renderColorField(id: string, label: string, value: string) {
+  const opacity = colorOpacityPercent(value)
+  return `
+    <label class="field color-field" data-color-field="${escapeHtml(id)}">
+      <span class="field-label">${escapeHtml(label)}</span>
+      <input class="color-field-source" id="${escapeHtml(id)}" data-color-source="true" value="${escapeHtml(value)}" />
+      <div class="color-field-shell">
+        <button class="color-field-main" data-color-trigger="${escapeHtml(id)}" type="button" aria-label="打开${escapeHtml(label)}颜色选择器">
+          <span class="color-field-swatch" aria-hidden="true">
+            <span class="color-field-swatch-fill" data-color-swatch-fill="${escapeHtml(id)}" style="${colorSwatchStyle(value)}"></span>
+          </span>
+          <span class="color-field-value" data-color-display="${escapeHtml(id)}">${escapeHtml(colorDisplayText(value))}</span>
+        </button>
+        <input class="color-field-opacity" data-color-opacity="${escapeHtml(id)}" inputmode="numeric" value="${opacity}" aria-label="${escapeHtml(label)}透明度" />
+      </div>
+    </label>
+  `
+}
+
+function collectColorSwatchesForPicker(currentValue: string) {
+  const values: string[] = []
+  const add = (value: string | undefined) => {
+    if (!value) return
+    const parsed = parseColorValue(value)
+    if (!parsed) return
+    const css = colorToCssValue(parsed)
+    if (!values.includes(css)) values.push(css)
+  }
+
+  add(currentValue)
+  add(canvasBackground)
+  add(DEFAULT_CANVAS_BACKGROUND)
+  add(DEFAULT_FRAME_FILL)
+  add(DEFAULT_TEXT_COLOR)
+  add(DEFAULT_RECTANGLE_FILL)
+  add(DEFAULT_RECTANGLE_STROKE)
+
+  const page = pages.find((item) => item.id === activePageId)
+  page?.frames.forEach((frame) => add(frame.fill))
+  page?.components.forEach((component) => {
+    if (component.type === 'text') add(component.color)
+    if (component.type === 'rectangle') {
+      add(component.fillColor)
+      add(component.stroke)
+    }
+  })
+
+  const resourceFrame = activeResourceFrame()
+  if (resourceFrame) {
+    add(resourceFrame.fill)
+    resourceFrame.components.forEach((component) => {
+      if (component.type === 'text') add(component.color)
+      if (component.type === 'rectangle') {
+        add(component.fillColor)
+        add(component.stroke)
+      }
+    })
+  }
+
+  overlayFrames.forEach((frame) => {
+    add(frame.fill)
+    add(frame.maskColor)
+  })
+  systemShell.shellFrames.forEach((frame) => add(frame.fill))
+
+  return values.slice(0, 24)
+}
+
+function refreshColorFieldDisplay(field: HTMLInputElement) {
+  const id = field.id
+  const root = field.closest<HTMLElement>('.color-field')
+  const display = root?.querySelector<HTMLElement>(`[data-color-display="${CSS.escape(id)}"]`)
+  const swatch = root?.querySelector<HTMLElement>(`[data-color-swatch-fill="${CSS.escape(id)}"]`)
+  const opacity = root?.querySelector<HTMLInputElement>(`[data-color-opacity="${CSS.escape(id)}"]`)
+  if (display) display.textContent = colorDisplayText(field.value)
+  if (swatch) swatch.setAttribute('style', colorSwatchStyle(field.value))
+  if (opacity && document.activeElement !== opacity) opacity.value = String(colorOpacityPercent(field.value))
+}
+
+function setColorFieldValue(field: HTMLInputElement, value: string) {
+  field.value = value
+  refreshColorFieldDisplay(field)
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+function closeColorPopover() {
+  const cleanup = activeColorPopoverCleanup
+  activeColorPopoverCleanup = null
+  cleanup?.()
+}
+
+function positionColorPopover(popover: HTMLElement, anchor: HTMLElement) {
+  const anchorRect = anchor.getBoundingClientRect()
+  const panelRect = document.querySelector<HTMLElement>('.panel-right')?.getBoundingClientRect()
+  const width = popover.offsetWidth
+  const height = popover.offsetHeight
+  const sideLeft = panelRect ? panelRect.left - width - 12 : anchorRect.left
+  const fallbackLeft = Math.min(anchorRect.left, window.innerWidth - width - 12)
+  const left = clampNumber(sideLeft >= 12 ? sideLeft : fallbackLeft, 12, Math.max(12, window.innerWidth - width - 12))
+  const top = clampNumber(anchorRect.top - 8, 12, Math.max(12, window.innerHeight - height - 12))
+  popover.style.left = `${Math.round(left)}px`
+  popover.style.top = `${Math.round(top)}px`
+}
+
+function openColorPopover(field: HTMLInputElement) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  closeColorPopover()
+
+  const fieldRoot = field.closest<HTMLElement>('.color-field')
+  const anchor = fieldRoot?.querySelector<HTMLElement>('.color-field-shell') ?? field
+  const fieldLabel = fieldRoot?.querySelector<HTMLElement>('.field-label')?.textContent?.trim() || '颜色'
+  let rgba = parseColorValue(field.value) ?? rgbaColor(217, 217, 217)
+  let hsv = rgbToHsv(rgba)
+  const swatches = collectColorSwatchesForPicker(field.value)
+  const popover = document.createElement('div')
+  popover.className = 'color-popover'
+  popover.id = 'colorPopover'
+  popover.setAttribute('role', 'dialog')
+  popover.setAttribute('aria-label', `${fieldLabel}颜色选择`)
+  popover.innerHTML = `
+    <div class="color-popover-head">
+      <div class="color-popover-tabs">
+        <button class="color-popover-tab is-active" type="button">Custom</button>
+        <button class="color-popover-tab" type="button">Libraries</button>
+      </div>
+      <div class="color-popover-actions">
+        <button class="color-popover-icon-button" type="button" aria-label="添加颜色">+</button>
+        <button class="color-popover-icon-button" id="colorPopoverClose" type="button" aria-label="关闭颜色选择器">×</button>
+      </div>
+    </div>
+    <div class="color-popover-modebar">
+      <div class="color-mode-icons" aria-label="颜色类型">
+        <button class="color-mode-icon is-active" type="button">□</button>
+        <button class="color-mode-icon" type="button">▦</button>
+        <button class="color-mode-icon" type="button">▧</button>
+        <button class="color-mode-icon" type="button">▻</button>
+      </div>
+      <div class="color-mode-options" aria-label="填充模式">
+        <button class="color-mode-icon is-active" type="button">◌</button>
+        <button class="color-mode-icon" type="button">◍</button>
+      </div>
+    </div>
+    <div class="color-popover-body">
+      <div class="color-sv-plane" data-color-sv-plane>
+        <span class="color-sv-handle" data-color-sv-handle></span>
+      </div>
+      <div class="color-slider-row">
+        <span class="color-eyedropper" aria-hidden="true">⌖</span>
+        <div class="color-sliders">
+          <input class="color-range color-hue-range" data-color-hue type="range" min="0" max="359" value="0" aria-label="色相" />
+          <input class="color-range color-alpha-range" data-color-alpha type="range" min="0" max="100" value="100" aria-label="透明度" />
+        </div>
+      </div>
+      <div class="color-popover-inputs">
+        <select class="color-popover-select" aria-label="颜色格式">
+          <option>Hex</option>
+        </select>
+        <input class="color-popover-input" data-color-hex inputmode="text" value="" aria-label="Hex 色值" />
+        <span class="color-opacity-wrap">
+          <input class="color-popover-input with-suffix" data-color-opacity-input inputmode="numeric" value="100" aria-label="透明度百分比" />
+        </span>
+      </div>
+      <div class="color-popover-library">
+        <div class="color-popover-library-head">
+          <span class="color-library-title">On this page</span>
+        </div>
+        <div class="color-library-grid">
+          ${swatches
+            .map(
+              (value) => `
+                <button class="color-library-swatch" data-color-swatch="${escapeHtml(value)}" type="button" title="${escapeHtml(value)}">
+                  <span class="color-library-swatch-fill" style="${colorSwatchStyle(value)}"></span>
+                </button>
+              `
+            )
+            .join('')}
+        </div>
+      </div>
+    </div>
+  `
+  document.body.appendChild(popover)
+  positionColorPopover(popover, anchor)
+
+  const svPlane = popover.querySelector<HTMLElement>('[data-color-sv-plane]')
+  const svHandle = popover.querySelector<HTMLElement>('[data-color-sv-handle]')
+  const hueInput = popover.querySelector<HTMLInputElement>('[data-color-hue]')
+  const alphaInput = popover.querySelector<HTMLInputElement>('[data-color-alpha]')
+  const hexInput = popover.querySelector<HTMLInputElement>('[data-color-hex]')
+  const opacityInput = popover.querySelector<HTMLInputElement>('[data-color-opacity-input]')
+
+  const refreshPopover = (commit = false) => {
+    popover.style.setProperty('--picker-hue', String(Math.round(hsv.h)))
+    if (svHandle) {
+      svHandle.style.left = `${Math.round(hsv.s * 1000) / 10}%`
+      svHandle.style.top = `${Math.round((1 - hsv.v) * 1000) / 10}%`
+    }
+    if (hueInput && document.activeElement !== hueInput) hueInput.value = String(Math.round(hsv.h))
+    if (alphaInput && document.activeElement !== alphaInput) alphaInput.value = String(Math.round(rgba.a * 100))
+    if (hexInput && document.activeElement !== hexInput) hexInput.value = colorToHex(rgba).slice(1).toUpperCase()
+    if (opacityInput && document.activeElement !== opacityInput) opacityInput.value = String(Math.round(rgba.a * 100))
+    popover.style.setProperty('--alpha-from', `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, 0)`)
+    popover.style.setProperty('--alpha-to', `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, 1)`)
+    if (commit) setColorFieldValue(field, colorToCssValue(rgba))
+  }
+
+  const setRgbFromHsv = () => {
+    const nextRgb = hsvToRgb(hsv)
+    rgba = { ...nextRgb, a: rgba.a }
+  }
+
+  const setSvFromPointer = (event: PointerEvent) => {
+    if (!svPlane) return
+    const rect = svPlane.getBoundingClientRect()
+    hsv = {
+      ...hsv,
+      s: clampNumber((event.clientX - rect.left) / rect.width, 0, 1),
+      v: clampNumber(1 - (event.clientY - rect.top) / rect.height, 0, 1),
+    }
+    setRgbFromHsv()
+    refreshPopover(true)
+  }
+
+  refreshPopover()
+
+  svPlane?.addEventListener('pointerdown', (event) => {
+    if (!canEditDocument()) return
+    event.preventDefault()
+    svPlane.setPointerCapture(event.pointerId)
+    setSvFromPointer(event)
+  })
+  svPlane?.addEventListener('pointermove', (event) => {
+    if (!svPlane.hasPointerCapture(event.pointerId)) return
+    setSvFromPointer(event)
+  })
+  svPlane?.addEventListener('pointerup', (event) => {
+    if (svPlane.hasPointerCapture(event.pointerId)) svPlane.releasePointerCapture(event.pointerId)
+  })
+  svPlane?.addEventListener('pointercancel', (event) => {
+    if (svPlane.hasPointerCapture(event.pointerId)) svPlane.releasePointerCapture(event.pointerId)
+  })
+
+  hueInput?.addEventListener('input', () => {
+    hsv = { ...hsv, h: clampNumber(Number(hueInput.value) || 0, 0, 359) }
+    setRgbFromHsv()
+    refreshPopover(true)
+  })
+  alphaInput?.addEventListener('input', () => {
+    rgba = { ...rgba, a: clampNumber((Number(alphaInput.value) || 0) / 100, 0, 1) }
+    refreshPopover(true)
+  })
+  hexInput?.addEventListener('input', () => {
+    const parsed = parseHexColor(hexInput.value)
+    if (!parsed) return
+    rgba = { ...parsed, a: rgba.a }
+    hsv = rgbToHsv(rgba)
+    refreshPopover(true)
+  })
+  opacityInput?.addEventListener('input', () => {
+    rgba = { ...rgba, a: clampNumber((Number(opacityInput.value) || 0) / 100, 0, 1) }
+    refreshPopover(true)
+  })
+  popover.querySelectorAll<HTMLButtonElement>('[data-color-swatch]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const parsed = parseColorValue(button.dataset.colorSwatch ?? '')
+      if (!parsed) return
+      rgba = parsed
+      hsv = rgbToHsv(rgba)
+      refreshPopover(true)
+    })
+  })
+
+  const handleDocumentPointerDown = (event: PointerEvent) => {
+    const target = event.target as Node | null
+    if (!target || popover.contains(target) || fieldRoot?.contains(target)) return
+    closeColorPopover()
+  }
+  const handleKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') closeColorPopover()
+  }
+  const handleResize = () => positionColorPopover(popover, anchor)
+
+  document.getElementById('colorPopoverClose')?.addEventListener('click', closeColorPopover)
+  window.setTimeout(() => document.addEventListener('pointerdown', handleDocumentPointerDown, true), 0)
+  document.addEventListener('keydown', handleKeydown)
+  window.addEventListener('resize', handleResize)
+  activeColorPopoverCleanup = () => {
+    document.removeEventListener('pointerdown', handleDocumentPointerDown, true)
+    document.removeEventListener('keydown', handleKeydown)
+    window.removeEventListener('resize', handleResize)
+    popover.remove()
+  }
+}
+
+function bindInspectorColorField(field: HTMLInputElement) {
+  const id = field.id
+  const root = field.closest<HTMLElement>('.color-field')
+  const trigger = root?.querySelector<HTMLButtonElement>(`[data-color-trigger="${CSS.escape(id)}"]`)
+  const opacity = root?.querySelector<HTMLInputElement>(`[data-color-opacity="${CSS.escape(id)}"]`)
+  if (!root || !trigger) return
+
+  refreshColorFieldDisplay(field)
+
+  trigger.addEventListener('click', () => openColorPopover(field))
+  field.addEventListener('input', () => refreshColorFieldDisplay(field))
+  opacity?.addEventListener('input', () => {
+    if (!canEditDocument()) return
+    const parsed = parseColorValue(field.value) ?? rgbaColor(0, 0, 0)
+    parsed.a = clampNumber((Number(opacity.value) || 0) / 100, 0, 1)
+    setColorFieldValue(field, colorToCssValue(parsed))
+  })
+  opacity?.addEventListener('change', () => {
+    const parsed = parseColorValue(field.value)
+    if (!parsed && opacity.value.trim()) setColorFieldValue(field, field.value)
+  })
+}
+
 function renderInspector() {
+  closeColorPopover()
   const inspector = document.getElementById('inspectorContent')
   if (!inspector) return
 
@@ -4439,6 +8884,373 @@ function renderInspector() {
   const readOnlyBanner = isReadOnlySession()
     ? '<div class="read-only-banner">当前账号为只读权限：可以查看、缩放和打开预览，不能修改画布内容。</div>'
     : ''
+
+  const shellItem = activeSystemShellItem()
+  const shellFrame = activeShellFrame()
+  const overlayResource = activeOverlayResource()
+  const overlayFrame = activeOverlayFrame()
+  if (overlayResource && overlayFrame && frame?.id === overlayFrame.id) {
+    inspector.innerHTML = `
+      ${readOnlyBanner}
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">Overlay Frame</div>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">资源</span>
+            <input class="field-input" id="overlayFrameName" value="${escapeHtml(overlayFrame.name)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">内置模板</span>
+            <input class="field-input" id="overlayFrameBuiltinComponentId" value="${escapeHtml(overlayFrame.builtinComponentId)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">显示 / 隐藏</span>
+            <select class="field-select" id="overlayFrameEnabled">
+              <option value="true"${overlayFrame.enabled ? ' selected' : ''}>显示</option>
+              <option value="false"${overlayFrame.enabled ? '' : ' selected'}>隐藏</option>
+            </select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">X</span>
+              <input class="field-input" id="overlayFrameX" type="number" value="${Math.round(overlayFrame.x)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">Y</span>
+              <input class="field-input" id="overlayFrameY" type="number" value="${Math.round(overlayFrame.y)}" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">宽度</span>
+              <input class="field-input" id="overlayFrameWidth" type="number" min="120" value="${Math.round(overlayFrame.width)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">高度</span>
+              <input class="field-input" id="overlayFrameHeight" type="number" min="120" value="${Math.round(overlayFrame.height)}" />
+            </label>
+          </div>
+          ${renderColorField('overlayFrameFill', '背景色', overlayFrame.fill)}
+          <label class="field">
+            <span class="field-label">圆角</span>
+            <input class="field-input" id="overlayFrameCornerRadius" type="number" min="0" max="80" value="${Math.round(overlayFrame.cornerRadius)}" />
+          </label>
+          <button class="secondary-button" id="resetOverlayTemplateButton" type="button">恢复默认内置模板</button>
+          <p class="hint">这是 Overlay 层的可编辑容器。内部元素保存到 Overlay Frame，不会插入 App Content Frame。</p>
+        </div>
+      </section>
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">Overlay Motion</div>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">打开动画</span>
+            <select class="field-select" id="overlayFrameOpenAnimation">
+              <option value="follow-drag"${overlayFrame.openAnimation === 'follow-drag' ? ' selected' : ''}>跟随下拉</option>
+              <option value="fade"${overlayFrame.openAnimation === 'fade' ? ' selected' : ''}>渐显</option>
+            </select>
+          </label>
+          ${renderColorField('overlayFrameMaskColor', '蒙版颜色', overlayFrame.maskColor)}
+          <label class="field">
+            <span class="field-label">背景模糊</span>
+            <input class="field-input" id="overlayFrameBackdropBlur" value="${escapeHtml(overlayFrame.backdropBlur)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">动画时长</span>
+            <input class="field-input" id="overlayFrameAnimationDuration" type="number" min="60" max="1200" value="${Math.round(overlayFrame.animationDuration)}" />
+          </label>
+          <p class="hint">状态栏下拉打开该 Overlay 时，会读取这里的动画、蒙版和模糊配置。</p>
+        </div>
+      </section>
+    `
+
+    bindInspectorField('overlayFrameName', (value) => {
+      overlayFrame.name = value.trim() || '快捷控制面板'
+      overlayResource.name = overlayFrame.name
+    })
+    bindInspectorField('overlayFrameBuiltinComponentId', (value) => {
+      overlayFrame.builtinComponentId = value.trim() || OVERLAY_QUICK_PANEL_COMPONENT_ID
+    })
+    bindInspectorField('overlayFrameEnabled', (value) => {
+      overlayFrame.enabled = value !== 'false'
+      overlayResource.enabled = overlayFrame.enabled
+    })
+    bindInspectorField('overlayFrameX', (value) => {
+      moveFrameTo(overlayFrame, Number(value) || 0, overlayFrame.y)
+    })
+    bindInspectorField('overlayFrameY', (value) => {
+      moveFrameTo(overlayFrame, overlayFrame.x, Number(value) || 0)
+    })
+    bindInspectorField('overlayFrameWidth', (value) => {
+      overlayFrame.width = Math.max(Number(value) || 120, 120)
+    })
+    bindInspectorField('overlayFrameHeight', (value) => {
+      overlayFrame.height = Math.max(Number(value) || 120, 120)
+    })
+    bindInspectorField('overlayFrameFill', (value) => {
+      overlayFrame.fill = value.trim() || 'transparent'
+    })
+    bindInspectorField('overlayFrameCornerRadius', (value) => {
+      overlayFrame.cornerRadius = Math.min(Math.max(Number(value) || 0, 0), 80)
+    })
+    bindInspectorField('overlayFrameOpenAnimation', (value) => {
+      overlayFrame.openAnimation = normalizeOverlayOpenAnimation(value)
+    })
+    bindInspectorField('overlayFrameMaskColor', (value) => {
+      overlayFrame.maskColor = value.trim() || overlayAnimationDefaultsFromDefinition().maskColor
+    })
+    bindInspectorField('overlayFrameBackdropBlur', (value) => {
+      overlayFrame.backdropBlur = value.trim() || overlayAnimationDefaultsFromDefinition().backdropBlur
+    })
+    bindInspectorField('overlayFrameAnimationDuration', (value) => {
+      overlayFrame.animationDuration = Math.min(Math.max(Number(value) || 180, 60), 1200)
+    })
+    document.getElementById('resetOverlayTemplateButton')?.addEventListener('click', () => {
+      if (!canEditDocument()) return
+      const fallback = defaultOverlayFrame(overlayResource)
+      if (!fallback) return
+      overlayFrame.builtinComponentId = fallback.builtinComponentId
+      overlayFrame.components = fallback.components.map((component) => ({
+        ...component,
+        id: crypto.randomUUID(),
+        frameId: overlayFrame.id,
+        x: overlayFrame.x,
+        y: overlayFrame.y,
+        width: overlayFrame.width,
+        height: overlayFrame.height,
+      }))
+      renderAll()
+    })
+    return
+  }
+  if (shellFrame && frame?.id === shellFrame.id) {
+    const isStatusShell = shellFrame.role === 'statusBar'
+    const containerInteraction = shellContainerInteractionForEditor(shellFrame)
+    inspector.innerHTML = `
+      ${readOnlyBanner}
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">Shell Frame</div>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">资源</span>
+            <input class="field-input" id="shellFrameName" value="${escapeHtml(shellFrame.name)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">内置模板</span>
+            <input class="field-input" id="shellFrameBuiltinComponentId" value="${escapeHtml(shellFrame.builtinComponentId)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">显示 / 隐藏</span>
+            <select class="field-select" id="shellFrameEnabled">
+              <option value="true"${shellFrame.enabled ? ' selected' : ''}>显示</option>
+              <option value="false"${shellFrame.enabled ? '' : ' selected'}>隐藏</option>
+            </select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">X</span>
+              <input class="field-input" id="shellFrameX" type="number" value="${Math.round(shellFrame.x)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">Y</span>
+              <input class="field-input" id="shellFrameY" type="number" value="${Math.round(shellFrame.y)}" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">宽度</span>
+              <input class="field-input" id="shellFrameWidth" type="number" min="120" value="${Math.round(shellFrame.width)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">高度</span>
+              <input class="field-input" id="shellFrameHeight" type="number" min="24" value="${Math.round(shellFrame.height)}" />
+            </label>
+          </div>
+          ${renderColorField('shellFrameFill', '背景色', shellFrame.fill)}
+          <button class="secondary-button" id="resetShellTemplateButton" type="button">恢复默认内置模板</button>
+          <p class="hint">这是项目级 System Shell 容器。内部元素会保存到 Shell Frame，不会插入 App Content Frame。</p>
+        </div>
+      </section>
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">Container Interaction</div>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">下拉手势</span>
+            <select class="field-select" id="shellGestureEnabled">
+              <option value="true"${containerInteraction.enabled ? ' selected' : ''}>启用</option>
+              <option value="false"${containerInteraction.enabled ? '' : ' selected'}>关闭</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">触发类型</span>
+            <select class="field-select" id="shellGestureTrigger">
+              <option value="dragDown"${containerInteraction.trigger === 'dragDown' ? ' selected' : ''}>dragDown</option>
+              <option value="swipeDown"${containerInteraction.trigger === 'swipeDown' ? ' selected' : ''}>swipeDown</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">打开 Overlay</span>
+            <select class="field-select" id="shellGestureOverlay">${overlayResourceOptions(containerInteraction.overlayId)}</select>
+          </label>
+          <label class="field">
+            <span class="field-label">触发距离</span>
+            <input class="field-input" id="shellGestureThreshold" type="number" min="12" max="180" value="${Math.round(containerInteraction.threshold)}" />
+          </label>
+          <p class="hint">${isStatusShell ? '预览中从状态栏区域向下拖动超过触发距离时打开该 Overlay。' : '底部 Dock 暂先保留容器手势配置，当前优先验证状态栏下拉。'}</p>
+        </div>
+      </section>
+      ${
+        isStatusShell
+          ? `
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">Status Data</div>
+        </div>
+        <div class="stack">
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">时间</span>
+              <input class="field-input" id="statusBarTime" value="${escapeHtml(systemShell.statusBar.time)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">网络</span>
+              <input class="field-input" id="statusBarNetwork" value="${escapeHtml(systemShell.statusBar.network)}" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">当前模块/模式文案</span>
+            <input class="field-input" id="statusBarModeText" value="${escapeHtml(systemShell.statusBar.modeText)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">电量</span>
+            <input class="field-input" id="statusBarBattery" type="number" min="0" max="100" value="${Math.round(systemShell.statusBar.battery)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">主题</span>
+            <select class="field-select" id="statusBarTheme">
+              <option value="dark"${systemShell.statusBar.theme === 'dark' ? ' selected' : ''}>Dark</option>
+              <option value="light"${systemShell.statusBar.theme === 'light' ? ' selected' : ''}>Light</option>
+            </select>
+          </label>
+        </div>
+      </section>
+          `
+          : ''
+      }
+    `
+
+    bindInspectorField('shellFrameName', (value) => {
+      shellFrame.name = value.trim() || shellRoleLabel(shellFrame.role)
+      if (shellItem) shellItem.name = shellFrame.name
+    })
+    bindInspectorField('shellFrameBuiltinComponentId', (value) => {
+      shellFrame.builtinComponentId = value.trim() || shellBuiltinComponentId(shellFrame.role)
+      if (isStatusShell) systemShell.statusBar.builtinComponentId = shellFrame.builtinComponentId
+    })
+    bindInspectorField('shellFrameEnabled', (value) => {
+      shellFrame.enabled = value !== 'false'
+      if (shellItem) shellItem.enabled = shellFrame.enabled
+      if (isStatusShell) systemShell.statusBar.enabled = shellFrame.enabled
+    })
+    bindInspectorField('shellFrameX', (value) => {
+      moveFrameTo(shellFrame, Number(value) || 0, shellFrame.y)
+    })
+    bindInspectorField('shellFrameY', (value) => {
+      moveFrameTo(shellFrame, shellFrame.x, Number(value) || 0)
+    })
+    bindInspectorField('shellFrameWidth', (value) => {
+      shellFrame.width = Math.max(Number(value) || 120, 120)
+      if (isStatusShell) systemShell.statusBar.width = shellFrame.width
+    })
+    bindInspectorField('shellFrameHeight', (value) => {
+      shellFrame.height = Math.max(Number(value) || 24, 24)
+      if (isStatusShell) systemShell.statusBar.height = shellFrame.height
+    })
+    bindInspectorField('shellFrameFill', (value) => {
+      shellFrame.fill = value.trim() || 'transparent'
+    })
+    const updateShellContainerInteraction = () => {
+      const enabled = (document.getElementById('shellGestureEnabled') as HTMLSelectElement | null)?.value !== 'false'
+      const trigger = normalizeShellContainerTrigger(
+        (document.getElementById('shellGestureTrigger') as HTMLSelectElement | null)?.value
+      )
+      const overlayId =
+        (document.getElementById('shellGestureOverlay') as HTMLSelectElement | null)?.value ||
+        defaultQuickControlsOverlayId()
+      const threshold = Math.min(
+        Math.max(Number((document.getElementById('shellGestureThreshold') as HTMLInputElement | null)?.value) || DEFAULT_SHELL_DRAG_THRESHOLD, 12),
+        180
+      )
+
+      shellFrame.containerInteraction = {
+        trigger,
+        action: 'openOverlay',
+        overlayId: normalizeOverlayResourceId(overlayId),
+        enabled,
+        threshold,
+      }
+      renderSystemShellEditorLayer()
+      renderLayerPanel()
+      saveActiveDocument('shell-container-interaction')
+    }
+    ;['shellGestureEnabled', 'shellGestureTrigger', 'shellGestureOverlay', 'shellGestureThreshold'].forEach((id) => {
+      const field = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null
+      field?.addEventListener('input', updateShellContainerInteraction)
+      field?.addEventListener('change', updateShellContainerInteraction)
+    })
+    bindInspectorField('statusBarTime', (value) => {
+      systemShell.statusBar.time = value.trim() || '10:28'
+    })
+    bindInspectorField('statusBarNetwork', (value) => {
+      systemShell.statusBar.network = value.trim() || '5G'
+    })
+    bindInspectorField('statusBarModeText', (value) => {
+      systemShell.statusBar.modeText = value.trim()
+    })
+    bindInspectorField('statusBarBattery', (value) => {
+      systemShell.statusBar.battery = Math.min(Math.max(Number(value) || 0, 0), 100)
+    })
+    bindInspectorField('statusBarTheme', (value) => {
+      systemShell.statusBar.theme = normalizeStatusBarTheme(value)
+    })
+    document.getElementById('resetShellTemplateButton')?.addEventListener('click', () => {
+      if (!canEditDocument()) return
+      const fallback = defaultShellFrame(shellFrame.role, systemShell.statusBar)
+      shellFrame.components = fallback.components.map((component) => ({
+        ...component,
+        id: crypto.randomUUID(),
+        frameId: shellFrame.id,
+        x: shellFrame.x,
+        y: shellFrame.y,
+        width: shellFrame.width,
+        height: shellFrame.height,
+      }))
+      renderAll()
+    })
+    return
+  }
+
+  if (shellItem && !shellFrame) {
+    inspector.innerHTML = `
+      ${readOnlyBanner}
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">System Shell</div>
+        </div>
+        <div class="property-empty">${escapeHtml(shellItem.name)} 的编辑面板后续接入。</div>
+      </section>
+    `
+    return
+  }
+
+  const appFrame = isAppContentFrame(frame) ? frame : null
 
   if (selectedTargetKeys.size > 1) {
     inspector.innerHTML = `
@@ -4454,17 +9266,54 @@ function renderInspector() {
           <div class="section-title">Actions</div>
         </div>
         <div class="stack">
+          <div class="field-row">
+            <button class="secondary-button" id="groupSelection" type="button">编组</button>
+            <button class="secondary-button" id="ungroupSelection" type="button">取消编组</button>
+          </div>
+          <div class="button-grid" aria-label="对齐">
+            <button class="secondary-button" data-align-selection="left" type="button">左</button>
+            <button class="secondary-button" data-align-selection="center" type="button">水平中</button>
+            <button class="secondary-button" data-align-selection="right" type="button">右</button>
+            <button class="secondary-button" data-align-selection="top" type="button">上</button>
+            <button class="secondary-button" data-align-selection="middle" type="button">垂直中</button>
+            <button class="secondary-button" data-align-selection="bottom" type="button">下</button>
+          </div>
+          <div class="field-row">
+            <button class="secondary-button" data-distribute-selection="horizontal" type="button">水平分布</button>
+            <button class="secondary-button" data-distribute-selection="vertical" type="button">垂直分布</button>
+          </div>
+          <div class="field-row">
+            <button class="secondary-button" data-layer-action="backward" type="button">后移一层</button>
+            <button class="secondary-button" data-layer-action="forward" type="button">前移一层</button>
+          </div>
+          <div class="field-row">
+            <button class="secondary-button" data-layer-action="back" type="button">置底</button>
+            <button class="secondary-button" data-layer-action="front" type="button">置顶</button>
+          </div>
+          <button class="secondary-button" id="duplicateSelection" type="button">复制所选</button>
           <button class="secondary-button" id="fitSelection" type="button">居中查看所选</button>
           <button class="danger-button" id="deleteSelection" type="button">删除所选对象</button>
         </div>
       </section>
     `
+    document.getElementById('groupSelection')?.addEventListener('click', groupSelectedComponents)
+    document.getElementById('ungroupSelection')?.addEventListener('click', ungroupSelectedComponents)
+    document.querySelectorAll<HTMLButtonElement>('[data-align-selection]').forEach((button) => {
+      button.addEventListener('click', () => alignSelectedObjects(button.dataset.alignSelection as AlignmentMode))
+    })
+    document.querySelectorAll<HTMLButtonElement>('[data-distribute-selection]').forEach((button) => {
+      button.addEventListener('click', () => distributeSelectedObjects(button.dataset.distributeSelection === 'vertical' ? 'vertical' : 'horizontal'))
+    })
+    document.querySelectorAll<HTMLButtonElement>('[data-layer-action]').forEach((button) => {
+      button.addEventListener('click', () => moveSelectedComponentsInLayer(button.dataset.layerAction as ComponentLayerDirection))
+    })
+    document.getElementById('duplicateSelection')?.addEventListener('click', () => duplicateSelectedObjects())
     document.getElementById('fitSelection')?.addEventListener('click', fitViewToSelectionOrAll)
     document.getElementById('deleteSelection')?.addEventListener('click', deleteSelectedTargets)
     return
   }
 
-  if (!frame && !instance) {
+  if (!appFrame && !instance) {
     inspector.innerHTML = `
       ${readOnlyBanner}
       <section class="section-card">
@@ -4472,10 +9321,7 @@ function renderInspector() {
           <div class="section-title">Canvas</div>
         </div>
         <div class="stack">
-          <label class="field">
-            <span class="field-label">背景色</span>
-            <input class="field-input" id="canvasBackground" value="${escapeHtml(canvasBackground)}" />
-          </label>
+          ${renderColorField('canvasBackground', '背景色', canvasBackground)}
         </div>
       </section>
     `
@@ -4486,7 +9332,9 @@ function renderInspector() {
     return
   }
 
-  if (frame) {
+  if (appFrame) {
+    const frame = appFrame
+    const frameModuleId = currentFrameModuleId(frame)
     inspector.innerHTML = `
       ${readOnlyBanner}
       <section class="section-card">
@@ -4497,6 +9345,24 @@ function renderInspector() {
           <label class="field">
             <span class="field-label">名称</span>
             <input class="field-input" id="frameName" value="${escapeHtml(frame.name)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">所属模块</span>
+            <select class="field-select" id="frameModuleId">${popupModuleOptions(frameModuleId, true)}</select>
+          </label>
+          <label class="field">
+            <span class="field-label">状态栏</span>
+            <select class="field-select" id="frameShowStatusBar">
+              <option value="true"${frame.showStatusBar !== false ? ' selected' : ''}>显示</option>
+              <option value="false"${frame.showStatusBar === false ? ' selected' : ''}>隐藏</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">底部 Dock</span>
+            <select class="field-select" id="frameShowBottomDock">
+              <option value="true"${frame.showBottomDock !== false ? ' selected' : ''}>显示</option>
+              <option value="false"${frame.showBottomDock === false ? ' selected' : ''}>隐藏</option>
+            </select>
           </label>
           <div class="field-row">
             <label class="field">
@@ -4518,10 +9384,24 @@ function renderInspector() {
               <input class="field-input" id="frameHeight" type="number" min="160" value="${Math.round(frame.height)}" />
             </label>
           </div>
+          ${renderColorField('frameFill', '背景色', normalizeFrameFill(frame.fill))}
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">当前模块弹窗</div>
+          <button class="secondary-button" id="openPopupLibraryFromFrame" type="button" style="width: auto; min-height: 30px; padding: 0 10px;">管理</button>
+        </div>
+        <div class="stack">
+          <p class="hint">模块：${escapeHtml(popupModuleName(frameModuleId))}</p>
           <label class="field">
-            <span class="field-label">背景色</span>
-            <input class="field-input" id="frameFill" value="${escapeHtml(normalizeFrameFill(frame.fill))}" />
+            <span class="field-label">搜索弹窗</span>
+            <input class="field-input" id="currentFramePopupSearch" value="${escapeHtml(currentFramePopupQuery)}" placeholder="名称、标题、按钮、备注" />
           </label>
+          <div class="current-popup-list" id="currentFramePopupList">
+            ${renderCurrentFramePopupItems(frame)}
+          </div>
         </div>
       </section>
 
@@ -4541,6 +9421,16 @@ function renderInspector() {
     bindInspectorField('frameName', (value) => {
       frame.name = value || 'Frame'
     })
+    bindInspectorField('frameModuleId', (value) => {
+      frame.moduleId = value || undefined
+      currentFramePopupQuery = ''
+    })
+    bindInspectorField('frameShowStatusBar', (value) => {
+      frame.showStatusBar = value !== 'false'
+    })
+    bindInspectorField('frameShowBottomDock', (value) => {
+      frame.showBottomDock = value !== 'false'
+    })
     bindInspectorField('frameX', (value) => {
       moveFrameTo(frame, Number(value) || 0, frame.y)
     })
@@ -4558,38 +9448,11 @@ function renderInspector() {
     })
 
     document.getElementById('fitFrame')?.addEventListener('click', fitViewToSelectionOrAll)
+    document.getElementById('openPopupLibraryFromFrame')?.addEventListener('click', openPopupLibraryDialog)
+    bindCurrentFramePopupSearch(frame)
     document.getElementById('openPreviewFromFrame')?.addEventListener('click', openPreviewWindow)
     document.getElementById('duplicateFrame')?.addEventListener('click', () => {
-      const placement = findOpenFramePosition(frame.width, frame.height, {
-        x: frame.x + 48,
-        y: frame.y + 48,
-      })
-      const dx = placement.x - frame.x
-      const dy = placement.y - frame.y
-      const childCopies = componentInstances
-        .filter((component) => component.frameId === frame.id)
-        .map((component) => ({
-          ...component,
-          id: crypto.randomUUID(),
-          frameId: '',
-          name: `${component.name} Copy`,
-          x: component.x + dx,
-          y: component.y + dy,
-        }))
-      const copy: HmiFrameInstance = {
-        ...frame,
-        id: crypto.randomUUID(),
-        name: `${frame.name} Copy`,
-        x: placement.x,
-        y: placement.y,
-      }
-      childCopies.forEach((component) => {
-        component.frameId = copy.id
-      })
-      frameInstances.push(copy)
-      componentInstances.push(...childCopies)
-      selectOnly('frame', copy.id)
-      renderAll()
+      duplicateSelectedObjects(48)
     })
     document.getElementById('deleteFrame')?.addEventListener('click', () => {
       const index = frameInstances.findIndex((item) => item.id === frame.id)
@@ -4608,11 +9471,72 @@ function renderInspector() {
   if (!instance) return
 
   const parentFrame = instance.frameId
-    ? frameInstances.find((frameInstance) => frameInstance.id === instance.frameId) ?? null
+    ? editorFrameInstances().find((frameInstance) => frameInstance.id === instance.frameId) ?? null
     : null
   const xValue = parentFrame ? instance.x - parentFrame.x : instance.x
   const yValue = parentFrame ? instance.y - parentFrame.y : instance.y
   const positionScope = parentFrame ? `相对 ${parentFrame.name}` : '画布坐标'
+  const resourceFrame = activeResourceFrame()
+  const isResourceComponent = !!resourceFrame?.components.some((component) => component.id === instance.id)
+  const componentInteraction = normalizePrototypeInteraction(instance.interaction)
+  const componentInteractionAction = componentInteraction?.action ?? 'none'
+  const componentInteractionPageId =
+    componentInteraction?.action === 'jumpFrame' ? componentInteraction.pageId : activePageId
+  const componentInteractionFrameId =
+    componentInteraction?.action === 'jumpFrame' ? componentInteraction.frameId : undefined
+  const componentInteractionOverlayId =
+    componentInteraction?.action === 'openOverlay' ? componentInteraction.overlayId : defaultQuickControlsOverlayId()
+  const componentInteractionFrameOptions = frameOptionsForPage(
+    componentInteractionPageId,
+    componentInteractionFrameId
+  )
+  const componentMinWidth = instance.type === 'rectangle' ? MIN_RECTANGLE_SIZE : 40
+  const componentMinHeight = instance.type === 'rectangle' ? MIN_RECTANGLE_SIZE : 32
+  const resourceInteractionSettings = isResourceComponent
+    ? `
+      <section class="section-card">
+        <div class="section-head">
+          <div class="section-title">Resource Interaction</div>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">点击动作</span>
+            <select class="field-select" id="componentInteractionAction">
+              <option value="none"${componentInteractionAction === 'none' ? ' selected' : ''}>无</option>
+              <option value="jumpFrame"${componentInteractionAction === 'jumpFrame' ? ' selected' : ''}>跳转 Frame</option>
+              <option value="openOverlay"${componentInteractionAction === 'openOverlay' ? ' selected' : ''}>打开 Overlay</option>
+            </select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">目标 Page</span>
+              <select class="field-select" id="componentInteractionPage">
+                ${pages
+                  .map(
+                    (page) => `
+                      <option value="${escapeHtml(page.id)}"${page.id === componentInteractionPageId ? ' selected' : ''}>${escapeHtml(page.name)}</option>
+                    `
+                  )
+                  .join('')}
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">目标 Frame</span>
+              <select class="field-select" id="componentInteractionFrame">${componentInteractionFrameOptions}</select>
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">Overlay 资源</span>
+            <select class="field-select" id="componentInteractionOverlay">${overlayResourceOptions(componentInteractionOverlayId)}</select>
+          </label>
+          <p class="hint">预览模式下短点击该资源容器内部元素时触发；状态栏下拉超过阈值时会优先触发容器手势。</p>
+        </div>
+      </section>
+    `
+    : ''
+  const groupMeta = instance.groupId
+    ? `<p class="hint">所在编组：${escapeHtml(componentGroupName(instance))}</p>`
+    : ''
   let componentSettings = ''
 
   if (instance.type === 'segmentedControl') {
@@ -4650,7 +9574,7 @@ function renderInspector() {
             .join('')}
         </div>
       </div>
-      <p class="hint">点击每个选项右侧的 +，可设置预览模式下的点击跳转。</p>
+      <p class="hint">点击每个选项右侧的 +，可设置预览模式下的跳转或打开弹窗。</p>
     `
   } else if (instance.type === 'text') {
     componentSettings = `
@@ -4684,10 +9608,7 @@ function renderInspector() {
           </select>
         </label>
       </div>
-      <label class="field">
-        <span class="field-label">颜色</span>
-        <input class="field-input" id="propTextColor" value="${escapeHtml(instance.color)}" />
-      </label>
+      ${renderColorField('propTextColor', '颜色', instance.color)}
       <label class="field">
         <span class="field-label">对齐</span>
         <select class="field-select" id="propTextAlign">
@@ -4706,6 +9627,25 @@ function renderInspector() {
           <input class="field-input" id="propLetterSpacing" type="number" min="-20" max="80" step="0.5" value="${instance.letterSpacing}" />
         </label>
       </div>
+    `
+  } else if (instance.type === 'rectangle') {
+    componentSettings = `
+      ${renderColorField('propRectangleFill', '填充', instance.fillColor)}
+      ${renderColorField('propRectangleStroke', '描边', instance.stroke)}
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">描边宽度</span>
+          <input class="field-input" id="propRectangleStrokeWidth" type="number" min="0" max="80" value="${Math.round(instance.strokeWidth)}" />
+        </label>
+        <label class="field">
+          <span class="field-label">圆角</span>
+          <input class="field-input" id="propRectangleCornerRadius" type="number" min="0" max="999" value="${Math.round(instance.cornerRadius)}" />
+        </label>
+      </div>
+      <label class="field">
+        <span class="field-label">透明度</span>
+        <input class="field-input" id="propRectangleOpacity" type="number" min="0" max="100" value="${Math.round(instance.opacity * 100)}" />
+      </label>
     `
   } else {
     componentSettings = `
@@ -4742,14 +9682,36 @@ function renderInspector() {
         <div class="field-row">
           <label class="field">
             <span class="field-label">宽度</span>
-            <input class="field-input" id="propWidth" type="number" min="120" value="${Math.round(instance.width)}" />
+            <input class="field-input" id="propWidth" type="number" min="${componentMinWidth}" value="${Math.round(instance.width)}" />
           </label>
           <label class="field">
             <span class="field-label">高度</span>
-            <input class="field-input" id="propHeight" type="number" min="44" value="${Math.round(instance.height)}" />
+            <input class="field-input" id="propHeight" type="number" min="${componentMinHeight}" value="${Math.round(instance.height)}" />
           </label>
         </div>
         ${componentSettings}
+      </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-head">
+        <div class="section-title">Layer</div>
+      </div>
+      <div class="stack">
+        ${groupMeta}
+        <div class="field-row">
+          <button class="secondary-button" data-layer-action="backward" type="button">后移一层</button>
+          <button class="secondary-button" data-layer-action="forward" type="button">前移一层</button>
+        </div>
+        <div class="field-row">
+          <button class="secondary-button" data-layer-action="back" type="button">置底</button>
+          <button class="secondary-button" data-layer-action="front" type="button">置顶</button>
+        </div>
+        ${
+          instance.groupId
+            ? '<button class="secondary-button" id="ungroupComponent" type="button">取消当前编组</button>'
+            : ''
+        }
       </div>
     </section>
 
@@ -4764,6 +9726,7 @@ function renderInspector() {
         <button class="danger-button" id="deleteComponent" type="button">删除当前组件</button>
       </div>
     </section>
+    ${resourceInteractionSettings}
   `
 
   bindInspectorField('propName', (value) => {
@@ -4776,14 +9739,14 @@ function renderInspector() {
     instance.y = parentFrame ? parentFrame.y + (Number(value) || 0) : Number(value) || 0
   })
   bindInspectorField('propWidth', (value) => {
-    instance.width = Math.max(Number(value) || 120, 120)
+    instance.width = Math.max(Number(value) || componentMinWidth, componentMinWidth)
     if (instance.type === 'text') {
       if (instance.textResizeMode === 'autoWidth') instance.textResizeMode = 'fixed'
       applyTextAutoSize(instance)
     }
   })
   bindInspectorField('propHeight', (value) => {
-    instance.height = Math.max(Number(value) || 44, 44)
+    instance.height = Math.max(Number(value) || componentMinHeight, componentMinHeight)
     if (instance.type === 'text' && instance.textResizeMode !== 'fixed') {
       instance.textResizeMode = 'fixed'
     }
@@ -4806,7 +9769,7 @@ function renderInspector() {
         renderFrameLayer()
         renderComponentLayer()
         renderLayerPanel()
-        saveActiveDocument()
+        saveActiveDocument(`segment-option:${instance.id}:${index}`)
       })
     })
     document.querySelectorAll<HTMLButtonElement>('[data-option-interaction-index]').forEach((button) => {
@@ -4851,37 +9814,83 @@ function renderInspector() {
       instance.letterSpacing = Math.min(Math.max(Number(value) || 0, -20), 80)
       applyTextAutoSize(instance)
     })
+  } else if (instance.type === 'rectangle') {
+    bindInspectorField('propRectangleFill', (value) => {
+      instance.fillColor = value.trim() || DEFAULT_RECTANGLE_FILL
+    })
+    bindInspectorField('propRectangleStroke', (value) => {
+      instance.stroke = value.trim() || DEFAULT_RECTANGLE_STROKE
+    })
+    bindInspectorField('propRectangleStrokeWidth', (value) => {
+      instance.strokeWidth = Math.min(Math.max(Number(value) || 0, 0), 80)
+    })
+    bindInspectorField('propRectangleCornerRadius', (value) => {
+      instance.cornerRadius = Math.min(Math.max(Number(value) || 0, 0), 999)
+    })
+    bindInspectorField('propRectangleOpacity', (value) => {
+      instance.opacity = Math.min(Math.max((Number(value) || 0) / 100, 0), 1)
+    })
   } else {
     bindInspectorField('propHtml', (value) => {
       instance.html = normalizePastedHtml(value)
     })
   }
 
+  if (isResourceComponent) {
+    const applyComponentInteraction = (rerenderInspector = false) => {
+      if (!canEditDocument()) return
+
+      const action = (document.getElementById('componentInteractionAction') as HTMLSelectElement | null)?.value
+      if (action === 'openOverlay') {
+        const overlayId = (document.getElementById('componentInteractionOverlay') as HTMLSelectElement | null)?.value ?? ''
+        instance.interaction = overlayId
+          ? {
+              trigger: 'click',
+              action: 'openOverlay',
+              overlayId: normalizeOverlayResourceId(overlayId),
+            }
+          : null
+      } else if (action === 'jumpFrame') {
+        const pageId = (document.getElementById('componentInteractionPage') as HTMLSelectElement | null)?.value ?? ''
+        const frameId = (document.getElementById('componentInteractionFrame') as HTMLSelectElement | null)?.value ?? ''
+        instance.interaction =
+          pageId && frameId
+            ? {
+                trigger: 'click',
+                action: 'jumpFrame',
+                pageId,
+                frameId,
+              }
+            : null
+      } else {
+        instance.interaction = null
+      }
+
+      renderSystemShellEditorLayer()
+      renderLayerPanel()
+      saveActiveDocument()
+      if (rerenderInspector) renderInspector()
+    }
+
+    document.getElementById('componentInteractionAction')?.addEventListener('change', () => applyComponentInteraction(true))
+    document.getElementById('componentInteractionPage')?.addEventListener('change', () => applyComponentInteraction(true))
+    document.getElementById('componentInteractionFrame')?.addEventListener('change', () => applyComponentInteraction())
+    document.getElementById('componentInteractionOverlay')?.addEventListener('change', () => applyComponentInteraction())
+  }
+
   document.getElementById('fitComponent')?.addEventListener('click', fitViewToSelectionOrAll)
   document.getElementById('openPreviewFromInspector')?.addEventListener('click', openPreviewWindow)
+  document.querySelectorAll<HTMLButtonElement>('[data-layer-action]').forEach((button) => {
+    button.addEventListener('click', () => moveSelectedComponentsInLayer(button.dataset.layerAction as ComponentLayerDirection))
+  })
+  document.getElementById('ungroupComponent')?.addEventListener('click', ungroupSelectedComponents)
   document.getElementById('duplicateComponent')?.addEventListener('click', () => {
-    const parent = instance.frameId
-      ? frameInstances.find((frameInstance) => frameInstance.id === instance.frameId) ?? null
-      : null
-    const placement = findOpenComponentPosition(instance.width, instance.height, parent, {
-      x: instance.x + 28,
-      y: instance.y + 28,
-    })
-    const copy: HmiComponentInstance = {
-      ...instance,
-      id: crypto.randomUUID(),
-      name: `${instance.name} Copy`,
-      x: placement.x,
-      y: placement.y,
-    }
-    syncComponentFrameMembership(copy)
-    componentInstances.push(copy)
-    selectOnly('component', copy.id)
-    renderAll()
+    duplicateSelectedObjects()
   })
   document.getElementById('deleteComponent')?.addEventListener('click', () => {
-    const index = componentInstances.findIndex((item) => item.id === instance.id)
-    if (index >= 0) componentInstances.splice(index, 1)
+    const components = editorComponentInstances()
+    const index = components.findIndex((item) => item.id === instance.id)
+    if (index >= 0) components.splice(index, 1)
     clearSelection()
     renderAll()
   })
@@ -4891,22 +9900,30 @@ function bindInspectorField(id: string, apply: (value: string) => void) {
   const field = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null
   if (!field) return
 
-  field.addEventListener('input', () => {
+  const applyFieldValue = () => {
     if (!canEditDocument()) return
     apply(field.value)
     const component = selectedComponent()
     if (component) syncComponentFrameMembership(component)
     renderFrameLayer()
     renderComponentLayer()
+    renderSystemShellEditorLayer()
     renderLayerPanel()
-    saveActiveDocument()
-  })
+    saveActiveDocument(historyGroupKeyForField(field))
+  }
+
+  field.addEventListener('input', applyFieldValue)
+  field.addEventListener('change', applyFieldValue)
+  if (field instanceof HTMLInputElement && field.dataset.colorSource === 'true') {
+    bindInspectorColorField(field)
+  }
 }
 
 function renderAll() {
   closePageContextMenu()
   renderFrameLayer()
   renderComponentLayer()
+  renderSystemShellEditorLayer()
   renderLayerPanel()
   renderInspector()
   applyReadOnlyControls()
@@ -4932,9 +9949,26 @@ function applyReadOnlyControls() {
     '#duplicateComponent',
     '#deleteComponent',
     '#addHtmlComponentButton',
+    '#addPopupModuleButton',
+    '#newPopupDefinitionButton',
+    '#savePopupDefinitionButton',
+    '#deletePopupDefinitionButton',
     '#savePrototypeInteractionButton',
     '#clearPrototypeInteractionButton',
+    '#undoButton',
+    '#redoButton',
+    '#resetOverlayTemplateButton',
+    '#groupSelection',
+    '#ungroupSelection',
+    '#duplicateSelection',
+    '#ungroupComponent',
+    '[data-align-selection]',
+    '[data-distribute-selection]',
+    '[data-layer-action]',
     '[data-option-interaction-index]',
+    '[data-color-trigger]',
+    '[data-color-swatch]',
+    '#colorPopoverClose',
   ]
 
   document.querySelectorAll<HTMLButtonElement>(mutationSelectors.join(',')).forEach((button) => {
@@ -4944,15 +9978,16 @@ function applyReadOnlyControls() {
 
   document
     .querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-      '#inspectorContent input, #inspectorContent textarea, #inspectorContent select'
+      '#inspectorContent input, #inspectorContent textarea, #inspectorContent select, #popupLibraryDialog input, #popupLibraryDialog textarea, #popupLibraryDialog select, #prototypeInteractionDialog input, #prototypeInteractionDialog textarea, #prototypeInteractionDialog select'
     )
     .forEach((field) => {
       field.disabled = readOnly
     })
+  updateHistoryControls()
 }
 
 function allCanvasObjects() {
-  return [...frameInstances, ...componentInstances]
+  return [...editorFrameInstances(), ...editorComponentInstances()]
 }
 
 function currentSelectionObjects() {
@@ -4961,8 +9996,8 @@ function currentSelectionObjects() {
     .map((target) => {
       if (!target) return null
       return target.kind === 'frame'
-        ? frameInstances.find((frame) => frame.id === target.id) ?? null
-        : componentInstances.find((component) => component.id === target.id) ?? null
+        ? editorFrameInstances().find((frame) => frame.id === target.id) ?? null
+        : editorComponentInstances().find((component) => component.id === target.id) ?? null
     })
     .filter((object): object is HmiCanvasObject => !!object)
 }
@@ -4975,9 +10010,9 @@ function fitViewToObjects(objects: HmiCanvasObject[]) {
   const bounds = getObjectBounds(objects)
   const padding = 140
   const nextScale = Math.min(
-    2,
+    CANVAS_MAX_ZOOM,
     Math.max(
-      0.25,
+      CANVAS_MIN_ZOOM,
       Math.min(rect.width / (bounds.width + padding), rect.height / (bounds.height + padding))
     )
   )
@@ -5206,6 +10241,407 @@ function closeHtmlComponentDialog() {
   dialog?.setAttribute('aria-hidden', 'true')
 }
 
+function popupModuleName(moduleId?: string) {
+  if (!moduleId) return '未设置模块'
+  return popupModules.find((module) => module.id === moduleId)?.name ?? '未知模块'
+}
+
+function popupReviewStatusLabel(status: PopupReviewStatus) {
+  if (status === 'todo') return '待检查'
+  if (status === 'checked') return '已检查'
+  return '草稿'
+}
+
+function popupReviewStatusClass(status: PopupReviewStatus) {
+  if (status === 'todo') return 'is-warning'
+  if (status === 'checked') return ''
+  return 'is-muted'
+}
+
+function popupModuleOptions(selectedModuleId?: string, includeNone = false) {
+  return [
+    includeNone ? `<option value=""${selectedModuleId ? '' : ' selected'}>未设置</option>` : '',
+    ...popupModules.map(
+      (module) => `
+        <option value="${escapeHtml(module.id)}"${module.id === selectedModuleId ? ' selected' : ''}>${escapeHtml(module.name)}</option>
+      `
+    ),
+  ].join('')
+}
+
+function popupMatchesQuery(popup: PopupDefinition, query: string) {
+  const normalizedQuery = query.trim().toLowerCase()
+  if (!normalizedQuery) return true
+
+  return [popup.name, popup.title, popup.content, popup.primaryButton, popup.secondaryButton, popup.note]
+    .join(' ')
+    .toLowerCase()
+    .includes(normalizedQuery)
+}
+
+function sortedPopupModules() {
+  return [...popupModules].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+}
+
+function sortedPopupDefinitions(source = popupDefinitions) {
+  return [...source].sort((a, b) => {
+    const moduleDelta =
+      (popupModules.find((module) => module.id === a.moduleId)?.order ?? 9999) -
+      (popupModules.find((module) => module.id === b.moduleId)?.order ?? 9999)
+    if (moduleDelta !== 0) return moduleDelta
+    return a.name.localeCompare(b.name)
+  })
+}
+
+function filteredPopupDefinitions(moduleId: string, query: string) {
+  return sortedPopupDefinitions(
+    popupDefinitions.filter((popup) => moduleId === 'all' || popup.moduleId === moduleId)
+  ).filter((popup) => popupMatchesQuery(popup, query))
+}
+
+function renderPopupRow(popup: PopupDefinition, activeId?: string) {
+  const buttons = [popup.primaryButton, popup.secondaryButton].filter(Boolean).join(' / ') || '未配置按钮'
+  return `
+    <button class="popup-row${popup.id === activeId ? ' is-active' : ''}" data-edit-popup="${escapeHtml(popup.id)}" type="button">
+      <div class="popup-row-title">
+        <div class="popup-row-name">${escapeHtml(popup.name)}</div>
+        <span class="status-dot ${popupReviewStatusClass(popup.reviewStatus)}">${popupReviewStatusLabel(popup.reviewStatus)}</span>
+      </div>
+      <div class="popup-row-meta">${escapeHtml(popupModuleName(popup.moduleId))} · ${escapeHtml(popup.title || '未命名标题')}</div>
+      <div class="popup-row-buttons">${escapeHtml(buttons)}</div>
+    </button>
+  `
+}
+
+function emptyPopupFormValue(): PopupDefinition {
+  return {
+    id: '',
+    moduleId: popupModules[0]?.id ?? '',
+    name: '',
+    type: 'system',
+    title: '',
+    content: '',
+    primaryButton: '',
+    secondaryButton: '',
+    width: 360,
+    height: 220,
+    sourceImage: '',
+    crop: null,
+    reviewStatus: 'draft',
+    note: '',
+  }
+}
+
+function popupFormValue() {
+  return popupDefinitions.find((popup) => popup.id === editingPopupDefinitionId) ?? emptyPopupFormValue()
+}
+
+function renderPopupLibraryDialog() {
+  const body = document.getElementById('popupLibraryDialogBody')
+  if (!body) return
+
+  if (activePopupModuleFilter !== 'all' && !popupModules.some((module) => module.id === activePopupModuleFilter)) {
+    activePopupModuleFilter = 'all'
+  }
+
+  const visiblePopups = filteredPopupDefinitions(activePopupModuleFilter, popupLibrarySearchQuery)
+  const currentPopup = popupFormValue()
+  const crop = currentPopup.crop ?? { x: 0, y: 0, width: 0, height: 0 }
+  const maxOrder = popupModules.reduce((max, module) => Math.max(max, module.order), 0)
+
+  body.innerHTML = `
+    <div class="popup-manager-grid">
+      <section class="popup-manager-column section-card">
+        <div class="section-head">
+          <div class="section-title">Modules</div>
+        </div>
+        <div class="popup-module-list">
+          <button class="popup-module-chip${activePopupModuleFilter === 'all' ? ' is-active' : ''}" data-popup-module-filter="all" type="button">
+            全部 · ${popupDefinitions.length}
+          </button>
+          ${sortedPopupModules()
+            .map((module) => {
+              const count = popupDefinitions.filter((popup) => popup.moduleId === module.id).length
+              return `
+                <button class="popup-module-chip${activePopupModuleFilter === module.id ? ' is-active' : ''}" data-popup-module-filter="${escapeHtml(module.id)}" type="button">
+                  ${escapeHtml(module.name)} · ${count}
+                </button>
+              `
+            })
+            .join('')}
+        </div>
+        <div class="stack" style="margin-top: 14px;">
+          <label class="field">
+            <span class="field-label">新增模块</span>
+            <input class="field-input" id="popupModuleName" placeholder="例如：泊车" />
+          </label>
+          <label class="field">
+            <span class="field-label">排序</span>
+            <input class="field-input" id="popupModuleOrder" type="number" value="${maxOrder + 10}" />
+          </label>
+          <button class="secondary-button" id="addPopupModuleButton" type="button">创建模块</button>
+        </div>
+      </section>
+
+      <section class="popup-manager-column section-card">
+        <div class="section-head">
+          <div class="section-title">Popups</div>
+          <button class="secondary-button" id="newPopupDefinitionButton" type="button" style="width: auto; min-height: 30px; padding: 0 10px;">新增</button>
+        </div>
+        <label class="field">
+          <span class="field-label">搜索</span>
+          <input class="field-input" id="popupLibrarySearch" value="${escapeHtml(popupLibrarySearchQuery)}" placeholder="名称、标题、按钮、备注" />
+        </label>
+        <div class="popup-list" style="margin-top: 10px;">
+          ${visiblePopups.map((popup) => renderPopupRow(popup, editingPopupDefinitionId ?? undefined)).join('') || '<div class="current-popup-empty">当前筛选下还没有弹窗。</div>'}
+        </div>
+      </section>
+
+      <section class="popup-manager-column section-card">
+        <div class="section-head">
+          <div class="section-title">${currentPopup.id ? 'Edit popup' : 'New popup'}</div>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span class="field-label">所属模块</span>
+            <select class="field-select" id="popupFormModule">${popupModuleOptions(currentPopup.moduleId)}</select>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">名称</span>
+              <input class="field-input" id="popupFormName" value="${escapeHtml(currentPopup.name)}" placeholder="如：保存设置确认" />
+            </label>
+            <label class="field">
+              <span class="field-label">类型</span>
+              <input class="field-input" id="popupFormType" value="${escapeHtml(currentPopup.type)}" placeholder="system / alert" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">标题</span>
+            <input class="field-input" id="popupFormTitle" value="${escapeHtml(currentPopup.title)}" />
+          </label>
+          <label class="field">
+            <span class="field-label">正文</span>
+            <textarea class="field-textarea" id="popupFormContent">${escapeHtml(currentPopup.content)}</textarea>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">主按钮</span>
+              <input class="field-input" id="popupFormPrimary" value="${escapeHtml(currentPopup.primaryButton)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">次按钮</span>
+              <input class="field-input" id="popupFormSecondary" value="${escapeHtml(currentPopup.secondaryButton)}" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">宽度</span>
+              <input class="field-input" id="popupFormWidth" type="number" min="120" value="${Math.round(currentPopup.width)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">高度</span>
+              <input class="field-input" id="popupFormHeight" type="number" min="96" value="${Math.round(currentPopup.height)}" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">检查状态</span>
+            <select class="field-select" id="popupFormReviewStatus">
+              <option value="draft"${currentPopup.reviewStatus === 'draft' ? ' selected' : ''}>草稿</option>
+              <option value="todo"${currentPopup.reviewStatus === 'todo' ? ' selected' : ''}>待检查</option>
+              <option value="checked"${currentPopup.reviewStatus === 'checked' ? ' selected' : ''}>已检查</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">sourceImage</span>
+            <input class="field-input" id="popupFormSourceImage" value="${escapeHtml(currentPopup.sourceImage)}" placeholder="第一阶段先保留字段" />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">Crop X</span>
+              <input class="field-input" id="popupFormCropX" type="number" value="${Math.round(crop.x)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">Crop Y</span>
+              <input class="field-input" id="popupFormCropY" type="number" value="${Math.round(crop.y)}" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">Crop W</span>
+              <input class="field-input" id="popupFormCropWidth" type="number" min="0" value="${Math.round(crop.width)}" />
+            </label>
+            <label class="field">
+              <span class="field-label">Crop H</span>
+              <input class="field-input" id="popupFormCropHeight" type="number" min="0" value="${Math.round(crop.height)}" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">备注</span>
+            <textarea class="field-textarea" id="popupFormNote">${escapeHtml(currentPopup.note)}</textarea>
+          </label>
+          <button class="primary-button" id="savePopupDefinitionButton" type="button">${currentPopup.id ? '保存弹窗' : '创建弹窗'}</button>
+          <button class="danger-button" id="deletePopupDefinitionButton" type="button"${currentPopup.id ? '' : ' disabled'}>删除弹窗</button>
+        </div>
+      </section>
+    </div>
+  `
+
+  bindPopupLibraryDialog()
+  applyReadOnlyControls()
+}
+
+function bindPopupLibraryDialog() {
+  document.querySelectorAll<HTMLElement>('[data-popup-module-filter]').forEach((button) => {
+    button.addEventListener('click', () => {
+      activePopupModuleFilter = button.dataset.popupModuleFilter ?? 'all'
+      renderPopupLibraryDialog()
+    })
+  })
+
+  document.getElementById('addPopupModuleButton')?.addEventListener('click', addPopupModuleFromDialog)
+  document.getElementById('newPopupDefinitionButton')?.addEventListener('click', () => {
+    editingPopupDefinitionId = null
+    renderPopupLibraryDialog()
+  })
+  document.getElementById('popupLibrarySearch')?.addEventListener('input', (event) => {
+    popupLibrarySearchQuery = (event.target as HTMLInputElement).value
+    renderPopupLibraryDialog()
+    window.setTimeout(() => {
+      const field = document.getElementById('popupLibrarySearch') as HTMLInputElement | null
+      field?.focus()
+      field?.setSelectionRange(field.value.length, field.value.length)
+    }, 0)
+  })
+  document.querySelectorAll<HTMLElement>('[data-edit-popup]').forEach((button) => {
+    button.addEventListener('click', () => {
+      editingPopupDefinitionId = button.dataset.editPopup ?? null
+      renderPopupLibraryDialog()
+    })
+  })
+  document.getElementById('savePopupDefinitionButton')?.addEventListener('click', savePopupDefinitionFromDialog)
+  document.getElementById('deletePopupDefinitionButton')?.addEventListener('click', deletePopupDefinitionFromDialog)
+}
+
+function addPopupModuleFromDialog() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const nameInput = document.getElementById('popupModuleName') as HTMLInputElement | null
+  const orderInput = document.getElementById('popupModuleOrder') as HTMLInputElement | null
+  const name = nameInput?.value.trim() ?? ''
+  if (!name) {
+    nameInput?.focus()
+    return
+  }
+
+  const module: PopupModule = {
+    id: crypto.randomUUID(),
+    name,
+    order: Number(orderInput?.value) || popupModules.reduce((max, item) => Math.max(max, item.order), 0) + 10,
+  }
+  popupModules.push(module)
+  popupModules = sortedPopupModules()
+  activePopupModuleFilter = module.id
+  saveActiveDocument()
+  renderInspector()
+  renderPopupLibraryDialog()
+}
+
+function readPopupDefinitionForm(): PopupDefinition | null {
+  const nameInput = document.getElementById('popupFormName') as HTMLInputElement | null
+  const moduleSelect = document.getElementById('popupFormModule') as HTMLSelectElement | null
+  const name = nameInput?.value.trim() ?? ''
+  const moduleId = moduleSelect?.value ?? popupModules[0]?.id ?? ''
+  if (!name || !moduleId) {
+    nameInput?.focus()
+    return null
+  }
+
+  const cropWidth = Number((document.getElementById('popupFormCropWidth') as HTMLInputElement | null)?.value) || 0
+  const cropHeight = Number((document.getElementById('popupFormCropHeight') as HTMLInputElement | null)?.value) || 0
+  const crop =
+    cropWidth > 0 && cropHeight > 0
+      ? {
+          x: Number((document.getElementById('popupFormCropX') as HTMLInputElement | null)?.value) || 0,
+          y: Number((document.getElementById('popupFormCropY') as HTMLInputElement | null)?.value) || 0,
+          width: cropWidth,
+          height: cropHeight,
+        }
+      : null
+
+  return {
+    id: editingPopupDefinitionId ?? crypto.randomUUID(),
+    moduleId,
+    name,
+    type: ((document.getElementById('popupFormType') as HTMLInputElement | null)?.value.trim() || 'system'),
+    title: (document.getElementById('popupFormTitle') as HTMLInputElement | null)?.value ?? '',
+    content: (document.getElementById('popupFormContent') as HTMLTextAreaElement | null)?.value ?? '',
+    primaryButton: (document.getElementById('popupFormPrimary') as HTMLInputElement | null)?.value ?? '',
+    secondaryButton: (document.getElementById('popupFormSecondary') as HTMLInputElement | null)?.value ?? '',
+    width: Math.max(Number((document.getElementById('popupFormWidth') as HTMLInputElement | null)?.value) || 360, 120),
+    height: Math.max(Number((document.getElementById('popupFormHeight') as HTMLInputElement | null)?.value) || 220, 96),
+    sourceImage: (document.getElementById('popupFormSourceImage') as HTMLInputElement | null)?.value ?? '',
+    crop,
+    reviewStatus: normalizePopupReviewStatus(
+      (document.getElementById('popupFormReviewStatus') as HTMLSelectElement | null)?.value
+    ),
+    note: (document.getElementById('popupFormNote') as HTMLTextAreaElement | null)?.value ?? '',
+  }
+}
+
+function savePopupDefinitionFromDialog() {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const definition = readPopupDefinitionForm()
+  if (!definition) return
+
+  const index = popupDefinitions.findIndex((popup) => popup.id === definition.id)
+  if (index >= 0) {
+    popupDefinitions[index] = definition
+  } else {
+    popupDefinitions.push(definition)
+  }
+
+  editingPopupDefinitionId = definition.id
+  activePopupModuleFilter = definition.moduleId
+  saveActiveDocument()
+  renderInspector()
+  renderPopupLibraryDialog()
+}
+
+function deletePopupDefinitionFromDialog() {
+  if (!editingPopupDefinitionId || !canEditDocument()) return
+  const popup = popupDefinitions.find((item) => item.id === editingPopupDefinitionId)
+  if (!popup) return
+  if (!window.confirm(`删除弹窗“${popup.name}”？`)) return
+
+  cleanPopupPrototypeInteractions(popup.id)
+  popupDefinitions = popupDefinitions.filter((item) => item.id !== editingPopupDefinitionId)
+  editingPopupDefinitionId = null
+  saveActiveDocument()
+  renderInspector()
+  renderPopupLibraryDialog()
+}
+
+function openPopupLibraryDialog() {
+  const dialog = document.getElementById('popupLibraryDialog')
+  renderPopupLibraryDialog()
+  dialog?.classList.add('is-open')
+  dialog?.setAttribute('aria-hidden', 'false')
+}
+
+function closePopupLibraryDialog() {
+  const dialog = document.getElementById('popupLibraryDialog')
+  dialog?.classList.remove('is-open')
+  dialog?.setAttribute('aria-hidden', 'true')
+}
+
 function frameOptionsForPage(pageId: string, selectedFrameId?: string) {
   const page = pages.find((item) => item.id === pageId) ?? pages[0]
   const frames = page?.frames ?? []
@@ -5231,6 +10667,100 @@ function updatePrototypeInteractionFrameOptions(selectedFrameId?: string) {
   frameSelect.innerHTML = frameOptionsForPage(pageSelect.value, selectedFrameId)
 }
 
+function prototypeInteractionInstance() {
+  if (!prototypeInteractionTarget) return null
+
+  return componentInstances.find(
+    (component): component is HmiSegmentedComponentInstance =>
+      component.id === prototypeInteractionTarget?.componentId && component.type === 'segmentedControl'
+  ) ?? null
+}
+
+function prototypeInteractionFrame(instance: HmiSegmentedComponentInstance) {
+  if (instance.frameId) {
+    const explicitFrame = frameInstances.find((frame) => frame.id === instance.frameId)
+    if (explicitFrame) return explicitFrame
+  }
+
+  return frameForComponent(instance)
+}
+
+function prototypePopupOptions(instance: HmiSegmentedComponentInstance | null) {
+  const scope = prototypePopupFilterScope
+  const query = prototypePopupSearchQuery
+  const frame = instance ? prototypeInteractionFrame(instance) : null
+  const moduleId = frame ? currentFrameModuleId(frame) : undefined
+
+  return sortedPopupDefinitions(
+    popupDefinitions.filter((popup) => {
+      if (scope === 'current' && (!moduleId || popup.moduleId !== moduleId)) return false
+      return popupMatchesQuery(popup, query)
+    })
+  )
+}
+
+function updatePrototypePopupOptions(selectedPopupId?: string) {
+  const instance = prototypeInteractionInstance()
+  const popupSelect = document.getElementById('prototypeInteractionPopup') as HTMLSelectElement | null
+  const scopeSelect = document.getElementById('prototypePopupFilterScope') as HTMLSelectElement | null
+  const queryInput = document.getElementById('prototypePopupSearch') as HTMLInputElement | null
+  const hint = document.getElementById('prototypePopupFilterHint')
+  if (!popupSelect) return
+
+  prototypePopupFilterScope = scopeSelect?.value === 'all' ? 'all' : 'current'
+  prototypePopupSearchQuery = queryInput?.value ?? ''
+
+  const frame = instance ? prototypeInteractionFrame(instance) : null
+  const moduleId = frame ? currentFrameModuleId(frame) : undefined
+  const visiblePopups = prototypePopupOptions(instance)
+  const activePopupId =
+    selectedPopupId && visiblePopups.some((popup) => popup.id === selectedPopupId)
+      ? selectedPopupId
+      : popupSelect.value
+
+  popupSelect.innerHTML =
+    visiblePopups.length > 0
+      ? visiblePopups
+          .map(
+            (popup) => `
+              <option value="${escapeHtml(popup.id)}"${popup.id === activePopupId ? ' selected' : ''}>
+                ${escapeHtml(popup.name)} · ${escapeHtml(popup.title || popupModuleName(popup.moduleId))}
+              </option>
+            `
+          )
+          .join('')
+      : '<option value="" disabled selected>没有可用弹窗</option>'
+  popupSelect.disabled = visiblePopups.length === 0
+
+  if (hint) {
+    if (prototypePopupFilterScope === 'current') {
+      hint.textContent = moduleId
+        ? `默认按当前 Frame 模块过滤：${popupModuleName(moduleId)}。`
+        : '当前 Frame 未设置模块，可切到全部弹窗搜索。'
+    } else {
+      hint.textContent = '正在全部弹窗中搜索。'
+    }
+  }
+}
+
+function updatePrototypeInteractionTargetVisibility() {
+  const actionSelect = document.getElementById('prototypeInteractionAction') as HTMLSelectElement | null
+  const jumpTargetGroup = document.getElementById('prototypeJumpTargetGroup')
+  const popupTargetGroup = document.getElementById('prototypePopupTargetGroup')
+  const hint = document.getElementById('prototypeInteractionHint')
+  const isPopupAction = actionSelect?.value === 'openPopup'
+
+  if (jumpTargetGroup) jumpTargetGroup.hidden = isPopupAction
+  if (popupTargetGroup) popupTargetGroup.hidden = !isPopupAction
+  if (hint) {
+    hint.textContent = isPopupAction
+      ? '预览模式下点击该选项时，会在当前 Frame 上方打开所选弹窗。'
+      : '预览模式下点击该选项时，会跳转到所选页面中的指定 Frame。'
+  }
+
+  if (isPopupAction) updatePrototypePopupOptions()
+}
+
 function openPrototypeInteractionDialog(componentId: string, optionIndex: number) {
   if (!canEditDocument()) {
     showReadOnlyNotice()
@@ -5248,14 +10778,30 @@ function openPrototypeInteractionDialog(componentId: string, optionIndex: number
   const currentInteraction = normalizePrototypeInteraction(interactions[optionIndex])
   const pageSelect = document.getElementById('prototypeInteractionPage') as HTMLSelectElement | null
   const triggerSelect = document.getElementById('prototypeInteractionTrigger') as HTMLSelectElement | null
+  const actionSelect = document.getElementById('prototypeInteractionAction') as HTMLSelectElement | null
+  const scopeSelect = document.getElementById('prototypePopupFilterScope') as HTMLSelectElement | null
+  const queryInput = document.getElementById('prototypePopupSearch') as HTMLInputElement | null
   const title = document.getElementById('prototypeInteractionDialogTitle')
   const dialog = document.getElementById('prototypeInteractionDialog')
   const componentPageId =
     pages.find((page) => page.frames.some((frame) => frame.id === instance.frameId))?.id ?? activePageId
-  const selectedPageId = currentInteraction?.pageId ?? componentPageId
+  const selectedPageId = currentInteraction?.action === 'jumpFrame' ? currentInteraction.pageId : componentPageId
+  const selectedPopup =
+    currentInteraction?.action === 'openPopup'
+      ? popupDefinitions.find((popup) => popup.id === currentInteraction.popupId) ?? null
+      : null
+  const currentFrame = prototypeInteractionFrame(instance)
+  const currentModuleId = currentFrame ? currentFrameModuleId(currentFrame) : undefined
+
+  prototypePopupFilterScope = selectedPopup && selectedPopup.moduleId !== currentModuleId ? 'all' : 'current'
+  prototypePopupSearchQuery = ''
 
   if (title) title.textContent = `设置“${instance.options[optionIndex]}”交互`
   if (triggerSelect) triggerSelect.value = 'click'
+  if (actionSelect) {
+    actionSelect.value = currentInteraction?.action ?? 'jumpFrame'
+    actionSelect.onchange = updatePrototypeInteractionTargetVisibility
+  }
   if (pageSelect) {
     pageSelect.innerHTML = pages
       .map(
@@ -5266,8 +10812,20 @@ function openPrototypeInteractionDialog(componentId: string, optionIndex: number
       .join('')
     pageSelect.onchange = () => updatePrototypeInteractionFrameOptions()
   }
+  if (scopeSelect) {
+    scopeSelect.value = prototypePopupFilterScope
+    scopeSelect.onchange = () => updatePrototypePopupOptions()
+  }
+  if (queryInput) {
+    queryInput.value = prototypePopupSearchQuery
+    queryInput.oninput = () => updatePrototypePopupOptions()
+  }
 
-  updatePrototypeInteractionFrameOptions(currentInteraction?.frameId)
+  updatePrototypeInteractionFrameOptions(
+    currentInteraction?.action === 'jumpFrame' ? currentInteraction.frameId : undefined
+  )
+  updatePrototypePopupOptions(selectedPopup?.id)
+  updatePrototypeInteractionTargetVisibility()
   dialog?.classList.add('is-open')
   dialog?.setAttribute('aria-hidden', 'false')
 }
@@ -5286,9 +10844,34 @@ function savePrototypeInteraction() {
     (component): component is HmiSegmentedComponentInstance =>
       component.id === prototypeInteractionTarget?.componentId && component.type === 'segmentedControl'
   )
+  const actionSelect = document.getElementById('prototypeInteractionAction') as HTMLSelectElement | null
   const pageSelect = document.getElementById('prototypeInteractionPage') as HTMLSelectElement | null
   const frameSelect = document.getElementById('prototypeInteractionFrame') as HTMLSelectElement | null
-  if (!instance || !pageSelect || !frameSelect || !frameSelect.value) {
+  const popupSelect = document.getElementById('prototypeInteractionPopup') as HTMLSelectElement | null
+  const action: HmiPrototypeInteractionAction = actionSelect?.value === 'openPopup' ? 'openPopup' : 'jumpFrame'
+
+  if (!instance) return
+
+  if (action === 'openPopup') {
+    if (!popupSelect?.value) {
+      popupSelect?.focus()
+      return
+    }
+
+    const interactions = normalizeSegmentedInteractions(instance)
+    interactions[prototypeInteractionTarget.optionIndex] = {
+      trigger: 'click',
+      action: 'openPopup',
+      popupId: popupSelect.value,
+    }
+
+    closePrototypeInteractionDialog()
+    renderInspector()
+    saveActiveDocument()
+    return
+  }
+
+  if (!pageSelect || !frameSelect || !frameSelect.value) {
     frameSelect?.focus()
     return
   }
@@ -5296,6 +10879,7 @@ function savePrototypeInteraction() {
   const interactions = normalizeSegmentedInteractions(instance)
   interactions[prototypeInteractionTarget.optionIndex] = {
     trigger: 'click',
+    action: 'jumpFrame',
     pageId: pageSelect.value,
     frameId: frameSelect.value,
   }
@@ -5359,7 +10943,7 @@ function addSegmentedControl(definition?: BuiltinComponentDefinition) {
   }
 
   syncComponentFrameMembership(instance)
-  componentInstances.push(instance)
+  editorComponentInstances().push(instance)
   selectOnly('component', instance.id)
   renderAll()
 }
@@ -5386,7 +10970,7 @@ function addBuiltinHtmlComponent(definition: BuiltinComponentDefinition) {
   }
 
   syncComponentFrameMembership(instance)
-  componentInstances.push(instance)
+  editorComponentInstances().push(instance)
   selectOnly('component', instance.id)
   renderAll()
 }
@@ -5428,14 +11012,15 @@ function addHtmlComponentInstance(definitionId: string) {
   }
 
   syncComponentFrameMembership(instance)
-  componentInstances.push(instance)
+  editorComponentInstances().push(instance)
   selectOnly('component', instance.id)
   renderAll()
 }
 
-function setActiveEditorTool(tool: 'select' | 'text') {
+function setActiveEditorTool(tool: HmiEditorTool) {
   activeEditorTool = tool
   document.body.classList.toggle('is-text-tool', activeEditorTool === 'text')
+  document.body.classList.toggle('is-rectangle-tool', activeEditorTool === 'rectangle')
 }
 
 function textFromEditable(element: HTMLElement) {
@@ -5463,7 +11048,7 @@ function commitTextEditing() {
   if (!editingTextComponentId) return
 
   const id = editingTextComponentId
-  const instance = componentInstances.find(
+  const instance = editorComponentInstances().find(
     (component): component is HmiTextComponentInstance => component.id === id && component.type === 'text'
   )
   const content = document.querySelector<HTMLElement>(
@@ -5499,15 +11084,20 @@ function startTextEditing(instance: HmiTextComponentInstance, selectAll = false)
   focusEditableText(instance.id, selectAll)
 }
 
-function addTextComponentAt(point?: { x: number; y: number }) {
+function addTextComponentAt(
+  point?: { x: number; y: number },
+  box?: { width: number; height: number; resizeMode: HmiTextResizeMode }
+) {
   if (!canEditDocument()) {
     showReadOnlyNotice()
     return
   }
 
-  const width = 240
-  const height = 64
-  const targetFrame = point ? frameAtCanvasPoint(point.x, point.y) : selectedFrame()
+  const width = box ? Math.max(MIN_TEXT_BOX_WIDTH, Math.round(box.width)) : 240
+  const height = box ? Math.max(MIN_TEXT_BOX_HEIGHT, Math.round(box.height)) : 64
+  const targetFrame = point
+    ? frameAtCanvasPoint(point.x + width / 2, point.y + height / 2) ?? frameAtCanvasPoint(point.x, point.y)
+    : selectedFrame()
   const viewport = document.getElementById('canvasViewport')
   const rect = viewport?.getBoundingClientRect()
   const center = rect
@@ -5536,16 +11126,280 @@ function addTextComponentAt(point?: { x: number; y: number }) {
     textAlign: 'left',
     lineHeight: 1.35,
     letterSpacing: 0,
-    textResizeMode: 'autoWidth',
+    textResizeMode: box?.resizeMode ?? 'autoWidth',
   }
 
   applyTextAutoSize(instance)
   syncComponentFrameMembership(instance)
   if (targetFrame && !instance.frameId) instance.frameId = targetFrame.id
-  componentInstances.push(instance)
+  editorComponentInstances().push(instance)
   setActiveEditorTool('select')
   startTextEditing(instance, true)
   saveActiveDocument()
+}
+
+function startTextCreation(event: PointerEvent) {
+  if (event.button !== 0) return
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  const viewport = document.getElementById('canvasViewport')
+  const marquee = document.getElementById('selectionMarquee')
+  const viewportRect = viewport?.getBoundingClientRect()
+  const startScreenX = event.clientX
+  const startScreenY = event.clientY
+  const startCanvas = screenToCanvas(event.clientX, event.clientY)
+  let dragged = false
+  let latestRect = {
+    x: startCanvas.x,
+    y: startCanvas.y,
+    width: 0,
+    height: 0,
+  }
+
+  const move = (moveEvent: PointerEvent) => {
+    const screenWidth = Math.abs(moveEvent.clientX - startScreenX)
+    const screenHeight = Math.abs(moveEvent.clientY - startScreenY)
+    dragged =
+      dragged ||
+      screenWidth >= TEXT_CREATION_DRAG_THRESHOLD ||
+      screenHeight >= TEXT_CREATION_DRAG_THRESHOLD
+
+    if (!dragged) return
+
+    const currentCanvas = screenToCanvas(moveEvent.clientX, moveEvent.clientY)
+    latestRect = {
+      x: Math.min(startCanvas.x, currentCanvas.x),
+      y: Math.min(startCanvas.y, currentCanvas.y),
+      width: Math.abs(currentCanvas.x - startCanvas.x),
+      height: Math.abs(currentCanvas.y - startCanvas.y),
+    }
+
+    if (marquee) {
+      marquee.style.display = 'block'
+      marquee.style.left = `${Math.min(startScreenX, moveEvent.clientX) - (viewportRect?.left ?? 0)}px`
+      marquee.style.top = `${Math.min(startScreenY, moveEvent.clientY) - (viewportRect?.top ?? 0)}px`
+      marquee.style.width = `${screenWidth}px`
+      marquee.style.height = `${screenHeight}px`
+    }
+
+    showDragFeedback({
+      label: `文本框 ${Math.round(latestRect.width)} × ${Math.round(latestRect.height)}`,
+      event: moveEvent,
+    })
+  }
+
+  const up = () => {
+    marquee?.removeAttribute('style')
+    hideDragFeedback()
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+
+    if (!dragged) {
+      addTextComponentAt(startCanvas)
+      return
+    }
+
+    addTextComponentAt(
+      { x: latestRect.x, y: latestRect.y },
+      {
+        width: latestRect.width,
+        height: latestRect.height,
+        resizeMode: 'fixed',
+      }
+    )
+  }
+
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+}
+
+function rectangleRectFromPoints(
+  anchor: { x: number; y: number },
+  pointer: { x: number; y: number },
+  options: { constrainSquare: boolean; fromCenter: boolean }
+) {
+  let dx = pointer.x - anchor.x
+  let dy = pointer.y - anchor.y
+
+  if (options.constrainSquare) {
+    const side = Math.max(Math.abs(dx), Math.abs(dy))
+    dx = (dx < 0 ? -1 : 1) * side
+    dy = (dy < 0 ? -1 : 1) * side
+  }
+
+  if (options.fromCenter) {
+    return {
+      x: Math.round(anchor.x - Math.abs(dx)),
+      y: Math.round(anchor.y - Math.abs(dy)),
+      width: Math.max(MIN_RECTANGLE_SIZE, Math.round(Math.abs(dx) * 2)),
+      height: Math.max(MIN_RECTANGLE_SIZE, Math.round(Math.abs(dy) * 2)),
+    }
+  }
+
+  return {
+    x: Math.round(Math.min(anchor.x, anchor.x + dx)),
+    y: Math.round(Math.min(anchor.y, anchor.y + dy)),
+    width: Math.max(MIN_RECTANGLE_SIZE, Math.round(Math.abs(dx))),
+    height: Math.max(MIN_RECTANGLE_SIZE, Math.round(Math.abs(dy))),
+  }
+}
+
+function updateCreationMarquee(rect: { x: number; y: number; width: number; height: number }) {
+  const marquee = document.getElementById('selectionMarquee')
+  if (!marquee) return
+
+  marquee.style.display = 'block'
+  marquee.style.left = `${canvasToViewportX(rect.x)}px`
+  marquee.style.top = `${canvasToViewportY(rect.y)}px`
+  marquee.style.width = `${rect.width * canvasScale}px`
+  marquee.style.height = `${rect.height * canvasScale}px`
+}
+
+function addRectangleComponentAt(point?: { x: number; y: number }, size?: { width: number; height: number }) {
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  const width = Math.max(MIN_RECTANGLE_SIZE, Math.round(size?.width ?? DEFAULT_RECTANGLE_SIZE))
+  const height = Math.max(MIN_RECTANGLE_SIZE, Math.round(size?.height ?? DEFAULT_RECTANGLE_SIZE))
+  const targetFrame = point
+    ? frameAtCanvasPoint(point.x + width / 2, point.y + height / 2) ?? frameAtCanvasPoint(point.x, point.y)
+    : selectedFrame()
+  const viewport = document.getElementById('canvasViewport')
+  const rect = viewport?.getBoundingClientRect()
+  const center = rect
+    ? screenToCanvas(rect.left + rect.width / 2, rect.top + rect.height / 2)
+    : { x: 420, y: 260 }
+  const placement = point
+    ? { x: Math.round(point.x), y: Math.round(point.y) }
+    : findOpenComponentPosition(width, height, targetFrame, {
+        x: center.x - width / 2,
+        y: center.y - height / 2,
+      })
+  const instance: HmiRectangleComponentInstance = {
+    id: crypto.randomUUID(),
+    type: 'rectangle',
+    name: `矩形 ${nextComponentIndex++}`,
+    frameId: targetFrame?.id ?? null,
+    x: placement.x,
+    y: placement.y,
+    width,
+    height,
+    fillColor: DEFAULT_RECTANGLE_FILL,
+    stroke: DEFAULT_RECTANGLE_STROKE,
+    strokeWidth: 0,
+    cornerRadius: 0,
+    opacity: 1,
+  }
+
+  syncComponentFrameMembership(instance)
+  if (targetFrame && !instance.frameId) instance.frameId = targetFrame.id
+  editorComponentInstances().push(instance)
+  setActiveEditorTool('select')
+  selectOnly('component', instance.id)
+  renderAll()
+}
+
+function startRectangleCreation(event: PointerEvent) {
+  if (event.button !== 0) return
+  if (!canEditDocument()) {
+    showReadOnlyNotice()
+    return
+  }
+
+  event.preventDefault()
+  event.stopPropagation()
+
+  let anchorCanvas = screenToCanvas(event.clientX, event.clientY)
+  let pointerCanvas = anchorCanvas
+  const startScreenX = event.clientX
+  const startScreenY = event.clientY
+  let dragged = false
+  let latestRect = {
+    x: anchorCanvas.x,
+    y: anchorCanvas.y,
+    width: DEFAULT_RECTANGLE_SIZE,
+    height: DEFAULT_RECTANGLE_SIZE,
+  }
+  let spaceMoveState: {
+    screenX: number
+    screenY: number
+    anchor: { x: number; y: number }
+    pointer: { x: number; y: number }
+  } | null = null
+
+  const move = (moveEvent: PointerEvent) => {
+    const screenWidth = Math.abs(moveEvent.clientX - startScreenX)
+    const screenHeight = Math.abs(moveEvent.clientY - startScreenY)
+    dragged =
+      dragged ||
+      screenWidth >= RECTANGLE_CREATION_DRAG_THRESHOLD ||
+      screenHeight >= RECTANGLE_CREATION_DRAG_THRESHOLD
+
+    if (!dragged) return
+
+    if (isSpacePressed) {
+      if (!spaceMoveState) {
+        spaceMoveState = {
+          screenX: moveEvent.clientX,
+          screenY: moveEvent.clientY,
+          anchor: { ...anchorCanvas },
+          pointer: { ...pointerCanvas },
+        }
+      }
+
+      const dx = (moveEvent.clientX - spaceMoveState.screenX) / canvasScale
+      const dy = (moveEvent.clientY - spaceMoveState.screenY) / canvasScale
+      anchorCanvas = {
+        x: spaceMoveState.anchor.x + dx,
+        y: spaceMoveState.anchor.y + dy,
+      }
+      pointerCanvas = {
+        x: spaceMoveState.pointer.x + dx,
+        y: spaceMoveState.pointer.y + dy,
+      }
+    } else {
+      spaceMoveState = null
+      pointerCanvas = screenToCanvas(moveEvent.clientX, moveEvent.clientY)
+    }
+
+    latestRect = rectangleRectFromPoints(anchorCanvas, pointerCanvas, {
+      constrainSquare: moveEvent.shiftKey,
+      fromCenter: moveEvent.altKey,
+    })
+    updateCreationMarquee(latestRect)
+    showDragFeedback({
+      label: `矩形 ${Math.round(latestRect.width)} × ${Math.round(latestRect.height)}`,
+      event: moveEvent,
+    })
+  }
+
+  const up = () => {
+    document.getElementById('selectionMarquee')?.removeAttribute('style')
+    hideDragFeedback()
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+
+    if (!dragged) {
+      addRectangleComponentAt(anchorCanvas)
+      return
+    }
+
+    addRectangleComponentAt(
+      { x: latestRect.x, y: latestRect.y },
+      { width: latestRect.width, height: latestRect.height }
+    )
+  }
+
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
 }
 
 function addFrame() {
@@ -5554,15 +11408,17 @@ function addFrame() {
     return
   }
 
-  const placement = findOpenFramePosition(720, 480)
+  const placement = findOpenFramePosition(DEFAULT_APP_FRAME_WIDTH, DEFAULT_APP_FRAME_HEIGHT)
   const frame: HmiFrameInstance = {
     id: crypto.randomUUID(),
     name: `Frame ${nextFrameIndex++}`,
     x: placement.x,
     y: placement.y,
-    width: 720,
-    height: 480,
+    width: DEFAULT_APP_FRAME_WIDTH,
+    height: DEFAULT_APP_FRAME_HEIGHT,
     fill: DEFAULT_FRAME_FILL,
+    showStatusBar: true,
+    showBottomDock: true,
   }
 
   frameInstances.push(frame)
@@ -5585,7 +11441,7 @@ function bindComponentFrames(layer: HTMLElement) {
       applyTextAutoSize(instance)
       updateRenderedObjectNode(instance)
       renderInspector()
-      saveActiveDocument()
+      saveActiveDocument(`text-content:${instance.id}`)
     })
     textContent?.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
@@ -5611,17 +11467,19 @@ function bindComponentFrames(layer: HTMLElement) {
         startTextEditing(instance)
         return
       }
+      if (activeEditorTool === 'rectangle') {
+        startRectangleCreation(event)
+        return
+      }
 
-      const wasAlreadySelected = isSelected('component', instance.id)
-      if (!wasAlreadySelected) selectOnly('component', instance.id)
-      frame.classList.add('is-selected')
+      const selectionModifier = hasSelectionModifier(event)
+      const remainsSelected = selectComponentForCanvas(instance, event)
+      syncSelectionDomClasses()
       renderLayerPanel()
       renderInspector()
-      if (wasAlreadySelected && selectedTargetKeys.size > 1) {
-        startSelectionDrag(event)
-      } else {
-        startComponentPointerInteraction(event, instance)
-      }
+      if (!remainsSelected || selectionModifier) return
+
+      startComponentPointerInteraction(event, instance)
     })
 
     frame.addEventListener('dblclick', (event) => {
@@ -5652,20 +11510,25 @@ function bindFrameNodes(layer: HTMLElement) {
       const target = event.target as HTMLElement
       if (target.closest('.resize-edge')) return
       if (editingTextComponentId) commitTextEditing()
-
-      const wasAlreadySelected = isSelected('frame', frame.id)
-      if (!wasAlreadySelected) selectOnly('frame', frame.id)
-      if (target.closest('.hmi-frame-label')) {
-        renderAll()
-        if (wasAlreadySelected && selectedTargetKeys.size > 1) {
-          startSelectionDrag(event)
-        } else {
-          startDrag(event, frame)
-        }
+      if (activeEditorTool === 'text') return
+      if (activeEditorTool === 'rectangle') {
+        startRectangleCreation(event)
         return
       }
 
-      renderAll()
+      const selectionModifier = hasSelectionModifier(event)
+      const remainsSelected = selectPointTarget('frame', frame.id, event)
+      renderSelectionUi()
+      if (!remainsSelected || selectionModifier) {
+        return
+      }
+
+      if (target.closest('.hmi-frame-label')) {
+        startDrag(event, frame)
+        return
+      }
+
+      event.stopPropagation()
     })
 
     node.querySelectorAll<HTMLElement>('.resize-edge').forEach((edge) => {
@@ -5711,10 +11574,16 @@ function startComponentPointerInteraction(
   window.addEventListener('pointerup', finishClick)
 }
 
-function startSelectionDrag(event: PointerEvent) {
+function startSelectionDrag(event: PointerEvent, allowDuplicate = true) {
   if (!canEditDocument()) return
   event.preventDefault()
   event.stopPropagation()
+
+  if (allowDuplicate && event.altKey) {
+    const copies = duplicateSelectedObjects()
+    if (copies.length > 0) startSelectionDrag(event, false)
+    return
+  }
 
   const objects = selectedDragObjects()
   if (objects.length === 0) return
@@ -5731,9 +11600,9 @@ function startSelectionDrag(event: PointerEvent) {
   const draggedFrameIds = origins.filter((origin) => origin.kind === 'frame').map((origin) => origin.id)
   const draggedIds = new Set(origins.map((origin) => targetKey(origin.kind, origin.id)))
 
-  frameInstances.forEach((frame) => {
+  editorFrameInstances().forEach((frame) => {
     if (!draggedIds.has(targetKey('frame', frame.id))) return
-    componentInstances.forEach((component) => {
+    editorComponentInstances().forEach((component) => {
       if (component.frameId === frame.id) draggedIds.add(targetKey('component', component.id))
     })
   })
@@ -5745,13 +11614,13 @@ function startSelectionDrag(event: PointerEvent) {
 
     origins.forEach((origin) => {
       if (origin.kind === 'frame') {
-        const frame = frameInstances.find((item) => item.id === origin.id)
+        const frame = editorFrameInstances().find((item) => item.id === origin.id)
         if (!frame) return
         moveFrameTo(frame, origin.x + snapped.dx, origin.y + snapped.dy)
         return
       }
 
-      const component = componentInstances.find((item) => item.id === origin.id)
+      const component = editorComponentInstances().find((item) => item.id === origin.id)
       if (!component) return
       component.x = origin.x + snapped.dx
       component.y = origin.y + snapped.dy
@@ -5766,14 +11635,14 @@ function startSelectionDrag(event: PointerEvent) {
     })
     updateRenderedObjects([
       ...objects,
-      ...componentInstances.filter((component) => component.frameId && draggedFrameIds.includes(component.frameId)),
+      ...editorComponentInstances().filter((component) => component.frameId && draggedFrameIds.includes(component.frameId)),
     ])
   }
 
   const up = () => {
     origins.forEach((origin) => {
       if (origin.kind !== 'component') return
-      const component = componentInstances.find((item) => item.id === origin.id)
+      const component = editorComponentInstances().find((item) => item.id === origin.id)
       if (component) syncComponentFrameMembership(component)
     })
     hideDragFeedback()
@@ -5787,9 +11656,19 @@ function startSelectionDrag(event: PointerEvent) {
   window.addEventListener('pointerup', up)
 }
 
-function startDrag(event: PointerEvent, instance: HmiCanvasObject) {
+function startDrag(event: PointerEvent, instance: HmiCanvasObject, allowDuplicate = true) {
   if (!canEditDocument()) return
   event.preventDefault()
+  if (allowDuplicate && event.altKey) {
+    const copies = duplicateSelectedObjects()
+    if (copies.length === 1) {
+      startDrag(event, copies[0], false)
+    } else if (copies.length > 1) {
+      startSelectionDrag(event, false)
+    }
+    return
+  }
+
   updateLocalEditingPresence(`正在移动 ${canvasObjectLabel(instance)}`)
   const startX = event.clientX
   const startY = event.clientY
@@ -5798,13 +11677,13 @@ function startDrag(event: PointerEvent, instance: HmiCanvasObject) {
   const originBounds = getObjectBounds([instance])
   const draggedIds = new Set([targetKey('fill' in instance ? 'frame' : 'component', instance.id)])
   if ('fill' in instance) {
-    componentInstances.forEach((component) => {
+    editorComponentInstances().forEach((component) => {
       if (component.frameId === instance.id) draggedIds.add(targetKey('component', component.id))
     })
   }
   const childOrigins =
     'fill' in instance
-      ? componentInstances
+      ? editorComponentInstances()
           .filter((component) => component.frameId === instance.id)
           .map((component) => ({
             id: component.id,
@@ -5825,7 +11704,7 @@ function startDrag(event: PointerEvent, instance: HmiCanvasObject) {
 
     if ('fill' in instance) {
       childOrigins.forEach((origin) => {
-        const child = componentInstances.find((component) => component.id === origin.id)
+        const child = editorComponentInstances().find((component) => component.id === origin.id)
         if (!child) return
         child.x = origin.x + dx
         child.y = origin.y + dy
@@ -5841,7 +11720,7 @@ function startDrag(event: PointerEvent, instance: HmiCanvasObject) {
       event: moveEvent,
     })
     updateRenderedObjects([instance, ...childOrigins
-      .map((origin) => componentInstances.find((component) => component.id === origin.id))
+      .map((origin) => editorComponentInstances().find((component) => component.id === origin.id))
       .filter((component): component is HmiComponentInstance => !!component)])
   }
 
@@ -5871,37 +11750,80 @@ function startResize(event: PointerEvent, instance: HmiCanvasObject, edge: Resiz
   const startX = event.clientX
   const startY = event.clientY
   const origin = { ...instance }
-  const minWidth = !('fill' in instance) ? 40 : 240
-  const minHeight = !('fill' in instance) ? 32 : 160
+  const isShellFrame = 'role' in instance
+  const minWidth =
+    !('fill' in instance) && instance.type === 'rectangle'
+      ? MIN_RECTANGLE_SIZE
+      : !('fill' in instance)
+        ? 40
+        : isShellFrame
+          ? 120
+          : 240
+  const minHeight =
+    !('fill' in instance) && instance.type === 'rectangle'
+      ? MIN_RECTANGLE_SIZE
+      : !('fill' in instance)
+        ? 32
+        : isShellFrame
+          ? 24
+          : 160
+  const componentSnapFrame =
+    !('fill' in instance)
+      ? instance.frameId
+        ? editorFrameInstances().find((frame) => frame.id === instance.frameId) ?? frameAtComponentCenter(instance)
+        : frameAtComponentCenter(instance)
+      : null
 
   const move = (moveEvent: PointerEvent) => {
     const dx = (moveEvent.clientX - startX) / canvasScale
     const dy = (moveEvent.clientY - startY) / canvasScale
-
-    if (edge === 'right' || edge === 'top-right' || edge === 'bottom-right') {
-      instance.width = Math.max(minWidth, Math.round(origin.width + dx))
+    let nextRect = {
+      x: origin.x,
+      y: origin.y,
+      width: origin.width,
+      height: origin.height,
     }
 
-    if (edge === 'bottom' || edge === 'bottom-right' || edge === 'bottom-left') {
-      instance.height = Math.max(minHeight, Math.round(origin.height + dy))
+    if (resizeEdgeAffectsRight(edge)) {
+      nextRect.width = Math.max(minWidth, Math.round(origin.width + dx))
     }
 
-    if (edge === 'left' || edge === 'top-left' || edge === 'bottom-left') {
+    if (resizeEdgeAffectsBottom(edge)) {
+      nextRect.height = Math.max(minHeight, Math.round(origin.height + dy))
+    }
+
+    if (resizeEdgeAffectsLeft(edge)) {
       const nextWidth = Math.max(minWidth, Math.round(origin.width - dx))
-      instance.x = Math.round(origin.x + origin.width - nextWidth)
-      instance.width = nextWidth
+      nextRect.x = Math.round(origin.x + origin.width - nextWidth)
+      nextRect.width = nextWidth
     }
 
-    if (edge === 'top' || edge === 'top-left' || edge === 'top-right') {
+    if (resizeEdgeAffectsTop(edge)) {
       const nextHeight = Math.max(minHeight, Math.round(origin.height - dy))
-      instance.y = Math.round(origin.y + origin.height - nextHeight)
-      instance.height = nextHeight
+      nextRect.y = Math.round(origin.y + origin.height - nextHeight)
+      nextRect.height = nextHeight
     }
+
+    const snapped = !('fill' in instance)
+      ? snapComponentResizeToFrame(nextRect, edge, componentSnapFrame, minWidth, minHeight)
+      : { rect: nextRect, guideX: undefined as number | undefined, guideY: undefined as number | undefined }
+    nextRect = snapped.rect
+    instance.x = nextRect.x
+    instance.y = nextRect.y
+    instance.width = nextRect.width
+    instance.height = nextRect.height
 
     if (!('fill' in instance)) {
       activeDropFrameId = syncComponentFrameMembership(instance)?.id ?? null
     }
     updateRenderedObjectNode(instance)
+    updateInspectorGeometryFields(instance)
+    showDragFeedback({
+      guideX: snapped.guideX,
+      guideY: snapped.guideY,
+      label: `尺寸 ${Math.round(instance.width)} × ${Math.round(instance.height)}`,
+      event: moveEvent,
+    })
   }
 
   const up = () => {
@@ -5909,6 +11831,7 @@ function startResize(event: PointerEvent, instance: HmiCanvasObject, edge: Resiz
       syncComponentFrameMembership(instance)
       activeDropFrameId = null
     }
+    hideDragFeedback()
     window.removeEventListener('pointermove', move)
     window.removeEventListener('pointerup', up)
     updateLocalEditingPresence()
@@ -5945,7 +11868,7 @@ function startViewportPan(event: PointerEvent) {
     viewport?.classList.remove('is-panning')
     if (!moved) {
       clearSelection()
-      renderAll()
+      renderSelectionUi()
     } else {
       saveActiveDocument()
     }
@@ -6007,19 +11930,16 @@ function startMarqueeSelection(event: PointerEvent) {
     ]
 
     setSelection(selectedKeys)
-    renderFrameLayer()
-    renderComponentLayer()
-    renderLayerPanel()
-    renderInspector()
+    renderSelectionUi()
   }
 
   const finishMarquee = () => {
     marquee?.removeAttribute('style')
     if (!moved) {
       clearSelection()
-      renderAll()
+      renderSelectionUi()
     } else {
-      renderAll()
+      renderSelectionUi()
     }
     window.removeEventListener('pointermove', updateMarquee)
     window.removeEventListener('pointerup', finishMarquee)
@@ -6029,8 +11949,379 @@ function startMarqueeSelection(event: PointerEvent) {
   window.addEventListener('pointerup', finishMarquee)
 }
 
+function previewStatusBarTime() {
+  return new Intl.DateTimeFormat('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date())
+}
+
+function builtinHtmlComponentById(id: string) {
+  return builtinComponentDefinitions.find((definition) => definition.id === id && definition.kind === 'htmlComponent') ?? null
+}
+
+function renderBuiltinHtml(definition: BuiltinComponentDefinition, mutate?: (root: DocumentFragment) => void) {
+  const template = document.createElement('template')
+  template.innerHTML = definition.html
+  mutate?.(template.content)
+  return template.innerHTML
+}
+
+function statusBarModeTextForFrame(frame?: HmiFrameInstance | null) {
+  if (systemShell.statusBar.modeText.trim()) return systemShell.statusBar.modeText.trim()
+  if (!frame) return popupModuleName(undefined)
+  return popupModuleName(currentFrameModuleId(frame))
+}
+
+function statusBarThemeOverrideStyle(theme: HmiStatusBarTheme) {
+  if (theme !== 'light') return ''
+
+  return `
+    <style data-status-theme-overrides>
+      .hmi-system-status-bar-source {
+        background: rgba(250, 252, 255, 0.96) !important;
+        color: #121823 !important;
+      }
+
+      .hmi-status-mode,
+      .hmi-status-text {
+        color: rgba(18, 24, 35, 0.68) !important;
+      }
+
+      .hmi-status-chip {
+        border-color: rgba(18, 24, 35, 0.14) !important;
+        background: rgba(18, 24, 35, 0.06) !important;
+        color: rgba(18, 24, 35, 0.78) !important;
+      }
+
+      .hmi-signal span {
+        background: #121823 !important;
+      }
+
+      .hmi-battery {
+        border-color: rgba(18, 24, 35, 0.76) !important;
+      }
+
+      .hmi-battery::after {
+        background: rgba(18, 24, 35, 0.76) !important;
+      }
+    </style>
+  `
+}
+
+function renderStatusBarComponentHtml(
+  config = systemShell.statusBar,
+  frame?: HmiFrameInstance | null,
+  containerInteraction?: HmiShellContainerInteraction | null
+) {
+  const html = config.html.trim() || statusBarBuiltinDefinition()?.html || ''
+  const template = document.createElement('template')
+  template.innerHTML = html
+
+  const root = template.content
+  const source = root.querySelector<HTMLElement>('[data-shell-role="status-bar"]')
+  source?.setAttribute('data-preview-builtin-id', config.builtinComponentId)
+  source?.setAttribute('data-status-theme', config.theme)
+  applyStatusBarGestureAttributes(source ?? null, containerInteraction ?? shellFrameForRole('statusBar')?.containerInteraction)
+
+  const time = root.querySelector<HTMLElement>('[data-status-time]')
+  if (time) time.textContent = config.time
+
+  const mode = root.querySelector<HTMLElement>('[data-status-mode]')
+  if (mode) mode.textContent = statusBarModeTextForFrame(frame)
+
+  const statusTexts = Array.from(root.querySelectorAll<HTMLElement>('.hmi-status-right .hmi-status-text'))
+  if (statusTexts[0]) statusTexts[0].textContent = config.network
+  if (statusTexts[1]) statusTexts[1].textContent = `${Math.round(config.battery)}%`
+
+  const battery = root.querySelector<HTMLElement>('.hmi-battery')
+  battery?.setAttribute('aria-label', `电量 ${Math.round(config.battery)}%`)
+
+  const batteryLevel = root.querySelector<HTMLElement>('.hmi-battery-level')
+  if (batteryLevel) batteryLevel.style.width = `${Math.round(config.battery)}%`
+
+  return `${template.innerHTML}${statusBarThemeOverrideStyle(config.theme)}`
+}
+
+function setPopupField(root: DocumentFragment, selector: string, value: string, hideWhenEmpty = false) {
+  const element = root.querySelector<HTMLElement>(selector)
+  if (!element) return
+
+  element.textContent = value
+  element.setAttribute(selector.slice(1, -1), value)
+  if (hideWhenEmpty) element.hidden = !value.trim()
+}
+
+function renderPreviewStatusBar(frame: HmiFrameInstance) {
+  if (!frameShowsStatusBar(frame)) return ''
+  const statusBarHeight = Math.min(Math.max(systemShell.statusBar.height, 24), frame.height)
+  const statusBarHtml = renderStatusBarComponentHtml(systemShell.statusBar, frame)
+
+  return `
+    <div
+      class="preview-status-bar"
+      data-preview-builtin-id="${escapeHtml(systemShell.statusBar.builtinComponentId)}"
+      style="height: ${statusBarHeight}px;"
+    >
+      ${statusBarHtml}
+    </div>
+  `
+}
+
+function renderPreviewShellComponent(instance: HmiComponentInstance, shellFrame: HmiShellFrame, frame: HmiFrameInstance) {
+  const left = instance.x - shellFrame.x
+  const top = instance.y - shellFrame.y
+  const interactionAttrs = prototypeInteractionAttributes(instance.interaction)
+  let content = renderComponentContent(instance)
+
+  if (instance.type === 'htmlComponent') {
+    const isStatusTemplate =
+      shellFrame.role === 'statusBar' &&
+      (instance.componentDefId === `builtin:${SYSTEM_STATUS_BAR_COMPONENT_ID}` ||
+        instance.componentDefId === SYSTEM_STATUS_BAR_COMPONENT_ID ||
+        instance.html.includes('data-shell-role="status-bar"'))
+    content = isStatusTemplate
+      ? renderStatusBarComponentHtml(
+          { ...systemShell.statusBar, html: instance.html, width: instance.width, height: instance.height },
+          frame,
+          shellFrame.containerInteraction
+        )
+      : `<div class="shell-inline-html">${instance.html}</div>`
+  }
+
+  return `
+    <div
+      class="preview-shell-component"
+      style="left: ${left}px; top: ${top}px; width: ${instance.width}px; height: ${instance.height}px;"
+      ${interactionAttrs}
+    >
+      ${content}
+    </div>
+  `
+}
+
+function renderPreviewShellFrame(shellFrame: HmiShellFrame, frame: HmiFrameInstance) {
+  if (!shellFrame.enabled) return ''
+  if (shellFrame.role === 'statusBar' && !frameShowsStatusBar(frame)) return ''
+  if (shellFrame.role === 'bottomDock' && !frameShowsBottomDock(frame)) return ''
+
+  const width = Math.min(Math.max(shellFrame.width, 120), frame.width)
+  const height = Math.min(Math.max(shellFrame.height, 24), frame.height)
+  const left = Math.max(0, Math.min(shellFrame.x, frame.width - width))
+  const verticalStyle =
+    shellFrame.role === 'bottomDock'
+      ? `bottom: 0;`
+      : `top: ${Math.max(0, Math.min(shellFrame.y, frame.height - height))}px;`
+  const componentsHtml = shellFrame.components
+    .map((component) => renderPreviewShellComponent(component, shellFrame, frame))
+    .join('')
+  const containerInteractionAttrs = shellContainerInteractionAttributes(shellFrame)
+
+  return `
+    <div
+      class="preview-shell-frame is-${shellFrame.role === 'bottomDock' ? 'bottom-dock' : 'status-bar'}${containerInteractionAttrs ? ' has-container-interaction' : ''}"
+      data-shell-role="${escapeHtml(shellFrame.role)}"
+      data-preview-builtin-id="${escapeHtml(shellFrame.builtinComponentId)}"
+      ${containerInteractionAttrs}
+      style="left: ${left}px; ${verticalStyle} width: ${width}px; height: ${height}px; background: ${escapeHtml(shellFrame.fill)};"
+    >
+      ${componentsHtml}
+    </div>
+  `
+}
+
+function renderPreviewSystemShell(frame: HmiFrameInstance) {
+  const shellFrames = systemShell.shellFrames
+    .filter((shellFrame) => shellFrame.role === 'statusBar' || shellFrame.role === 'bottomDock')
+    .map((shellFrame) => renderPreviewShellFrame(shellFrame, frame))
+    .join('')
+
+  return shellFrames ? `<div class="preview-shell-layer">${shellFrames}</div>` : ''
+}
+
+function renderFallbackPreviewPopup(popup: PopupDefinition) {
+  const buttons = [
+    popup.secondaryButton
+      ? `<button data-close-popup type="button">${escapeHtml(popup.secondaryButton)}</button>`
+      : '',
+    popup.primaryButton
+      ? `<button data-close-popup type="button">${escapeHtml(popup.primaryButton)}</button>`
+      : '',
+  ].join('')
+
+  return `
+    <div class="hmi-global-modal-source" data-overlay-role="global-modal">
+      <button class="hmi-modal-backdrop" data-close-popup type="button" aria-label="关闭弹窗"></button>
+      <section class="hmi-modal-panel" role="dialog" aria-modal="true">
+        <div class="hmi-modal-kicker" data-popup-module>${escapeHtml(popupModuleName(popup.moduleId))}</div>
+        <h2 class="hmi-modal-title" data-popup-title>${escapeHtml(popup.title || popup.name)}</h2>
+        <p class="hmi-modal-content" data-popup-content>${escapeHtml(popup.content || popup.note || ' ')}</p>
+        ${buttons ? `<div class="hmi-modal-actions">${buttons}</div>` : ''}
+      </section>
+    </div>
+  `
+}
+
+function renderGlobalModalTemplate(popup: PopupDefinition) {
+  const definition = builtinHtmlComponentById(GLOBAL_MODAL_COMPONENT_ID)
+  if (!definition) return renderFallbackPreviewPopup(popup)
+
+  return renderBuiltinHtml(definition, (root) => {
+    const source = root.querySelector<HTMLElement>('[data-overlay-role="global-modal"]')
+    source?.setAttribute('data-popup-id', popup.id)
+    source?.setAttribute('data-preview-builtin-id', GLOBAL_MODAL_COMPONENT_ID)
+
+    const backdrop = root.querySelector<HTMLElement>('.hmi-modal-backdrop')
+    backdrop?.setAttribute('data-close-popup', '')
+
+    setPopupField(root, '[data-popup-module]', popupModuleName(popup.moduleId))
+    setPopupField(root, '[data-popup-title]', popup.title || popup.name)
+    setPopupField(root, '[data-popup-content]', popup.content || popup.note || ' ')
+    setPopupField(root, '[data-popup-primary]', popup.primaryButton, true)
+    setPopupField(root, '[data-popup-secondary]', popup.secondaryButton, true)
+
+    root.querySelector<HTMLElement>('[data-popup-primary]')?.setAttribute('data-close-popup', '')
+    root.querySelector<HTMLElement>('[data-popup-secondary]')?.setAttribute('data-close-popup', '')
+  })
+}
+
+function renderPreviewPopupTemplate(popup: PopupDefinition) {
+  return `
+    <article
+      class="preview-popup-template"
+      data-popup-template="${escapeHtml(popup.id)}"
+      data-preview-builtin-id="${GLOBAL_MODAL_COMPONENT_ID}"
+    >
+      ${renderGlobalModalTemplate(popup)}
+    </article>
+  `
+}
+
+function renderPreviewPopupTemplateBank() {
+  return `
+    <div class="preview-popup-template-bank" hidden>
+      ${popupDefinitions.map(renderPreviewPopupTemplate).join('')}
+    </div>
+  `
+}
+
+function renderPreviewPopupLayer() {
+  return `
+    <div class="preview-popup-layer" data-popup-layer hidden>
+      <button class="preview-popup-scrim" data-close-popup type="button" aria-label="关闭弹窗"></button>
+      <div class="preview-popup-host" data-popup-host></div>
+    </div>
+  `
+}
+
+function renderPreviewOverlayComponent(instance: HmiComponentInstance, overlayFrame: HmiOverlayFrame) {
+  const left = instance.x - overlayFrame.x
+  const top = instance.y - overlayFrame.y
+  const interactionAttrs = prototypeInteractionAttributes(instance.interaction)
+  let content = renderComponentContent(instance)
+
+  if (instance.type === 'htmlComponent') {
+    content = instance.html.includes('data-overlay-role="quick-control-panel"')
+      ? `<div class="shell-inline-html">${renderOverlayComponentHtml(instance, overlayFrame)}</div>`
+      : `<div class="shell-inline-html">${instance.html}</div>`
+  }
+
+  return `
+    <div
+      class="preview-overlay-component"
+      style="left: ${left}px; top: ${top}px; width: ${instance.width}px; height: ${instance.height}px;"
+      ${interactionAttrs}
+    >
+      ${content}
+    </div>
+  `
+}
+
+function renderPreviewOverlayFrameTemplate(resource: OverlayResource, overlayFrame: HmiOverlayFrame) {
+  const componentsHtml = overlayFrame.components
+    .map((component) => renderPreviewOverlayComponent(component, overlayFrame))
+    .join('')
+
+  return `
+    <article
+      class="preview-overlay-template"
+      data-overlay-template="${escapeHtml(resource.id)}"
+      data-overlay-kind="${escapeHtml(resource.kind)}"
+      data-overlay-open-animation="${escapeHtml(overlayFrame.openAnimation)}"
+      data-overlay-mask-color="${escapeHtml(overlayFrame.maskColor)}"
+      data-overlay-backdrop-blur="${escapeHtml(overlayFrame.backdropBlur)}"
+      data-overlay-animation-duration="${Math.round(overlayFrame.animationDuration)}"
+    >
+      <div
+        class="preview-overlay-frame"
+        data-overlay-frame-id="${escapeHtml(overlayFrame.id)}"
+        style="left: ${overlayFrame.x}px; top: ${overlayFrame.y}px; width: ${overlayFrame.width}px; height: ${overlayFrame.height}px; background: ${escapeHtml(overlayFrame.fill)}; border-radius: ${overlayFrame.cornerRadius}px; ${overlayFrameStyleVariables(overlayFrame)}"
+      >
+        ${componentsHtml}
+      </div>
+    </article>
+  `
+}
+
+function renderPreviewOverlayTemplate(resource: OverlayResource) {
+  const overlayFrame = overlayFrameForResource(resource.id)
+  if (overlayFrame?.enabled) return renderPreviewOverlayFrameTemplate(resource, overlayFrame)
+
+  const kindLabel = overlayResourceMeta(resource)
+  const quickPanelDefinition = resource.kind === 'quickControls' ? builtinHtmlComponentById(OVERLAY_QUICK_PANEL_COMPONENT_ID) : null
+  const body =
+    quickPanelDefinition
+      ? renderBuiltinHtml(quickPanelDefinition, (root) => {
+          const source = root.querySelector<HTMLElement>('[data-overlay-role="quick-control-panel"]')
+          source?.setAttribute('data-preview-builtin-id', OVERLAY_QUICK_PANEL_COMPONENT_ID)
+          source?.setAttribute('data-overlay-resource-id', resource.id)
+        })
+      : `
+        <section class="preview-generic-overlay" role="dialog" aria-modal="true">
+          <button class="preview-overlay-close" data-close-overlay type="button" aria-label="关闭 Overlay">×</button>
+          <p>${escapeHtml(kindLabel)}</p>
+          <h2>${escapeHtml(resource.name)}</h2>
+          <span>${escapeHtml(resource.note || 'Overlay resource')}</span>
+        </section>
+      `
+
+  return `
+    <article
+      class="preview-overlay-template"
+      data-overlay-template="${escapeHtml(resource.id)}"
+      data-overlay-kind="${escapeHtml(resource.kind)}"
+    >
+      ${body}
+    </article>
+  `
+}
+
+function renderPreviewOverlayTemplateBank() {
+  return `
+    <div class="preview-overlay-template-bank" hidden>
+      ${overlayResources.filter((resource) => resource.enabled).map(renderPreviewOverlayTemplate).join('')}
+    </div>
+  `
+}
+
+function renderPreviewOverlayLayer() {
+  return `
+    <div class="preview-overlay-layer" data-overlay-layer hidden>
+      <button class="preview-overlay-scrim" data-close-overlay type="button" aria-label="关闭 Overlay"></button>
+      <div class="preview-overlay-host" data-overlay-host></div>
+    </div>
+  `
+}
+
 function previewStyles() {
   return `
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
     html, body {
       width: 100%;
       height: 100%;
@@ -6041,18 +12332,118 @@ function previewStyles() {
     }
 
     .preview-shell {
+      position: relative;
       width: 100%;
       height: 100%;
-      display: grid;
-      place-items: center;
-      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      padding: 64px 24px 24px;
+      overflow: hidden;
+    }
+
+    .preview-viewport {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
       overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-gutter: stable both-edges;
+      touch-action: pan-x pan-y;
+    }
+
+    .preview-shell.is-space-panning .preview-viewport {
+      cursor: grab;
+    }
+
+    .preview-viewport.is-panning {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .preview-shell.is-space-panning .preview-screen,
+    .preview-shell.is-space-panning .preview-stage {
+      pointer-events: none;
+    }
+
+    .preview-canvas {
+      min-width: 100%;
+      min-height: 100%;
+      width: max-content;
+      height: max-content;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .preview-canvas.is-overflowing-x {
+      justify-content: flex-start;
+    }
+
+    .preview-canvas.is-overflowing-y {
+      align-items: flex-start;
+    }
+
+    .preview-zoom-toolbar {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 90;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      background: rgba(24, 27, 36, 0.86);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(14px);
+    }
+
+    .preview-zoom-button {
+      min-width: 34px;
+      height: 30px;
+      padding: 0 9px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: rgba(246, 247, 251, 0.82);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .preview-zoom-button:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .preview-zoom-label {
+      min-width: 58px;
+      color: #f6f7fb;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      user-select: none;
+    }
+
+    .preview-screen-mount {
+      position: relative;
+      flex: 0 0 auto;
+      display: block;
+    }
+
+    .preview-screen-mount[hidden] {
+      display: none;
     }
 
     .preview-screen {
-      position: relative;
+      position: absolute;
+      top: 0;
+      left: 0;
       overflow: hidden;
       box-shadow: 0 32px 90px rgba(0, 0, 0, 0.42);
+      transform-origin: top left;
     }
 
     .preview-screen[hidden] {
@@ -6060,7 +12451,9 @@ function previewStyles() {
     }
 
     .preview-stage {
-      position: relative;
+      position: absolute;
+      top: 0;
+      left: 0;
       width: 1440px;
       height: 960px;
       background:
@@ -6068,11 +12461,400 @@ function previewStyles() {
         linear-gradient(90deg, rgba(47, 71, 112, 0.08) 1px, transparent 1px),
         #eef1f6;
       background-size: 24px 24px, 24px 24px, auto;
+      transform-origin: top left;
     }
 
     .preview-component {
       position: absolute;
       user-select: none;
+    }
+
+    .preview-shell-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .preview-shell-frame {
+      position: absolute;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .preview-shell-frame.has-container-interaction {
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .preview-shell-component {
+      position: absolute;
+      overflow: hidden;
+      user-select: none;
+      pointer-events: auto;
+    }
+
+    .preview-shell-component .shell-inline-html,
+    .preview-shell-component [data-shell-role] {
+      width: 100%;
+      height: 100%;
+    }
+
+    .preview-popup-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+
+    .preview-popup-layer[hidden] {
+      display: none;
+    }
+
+    .preview-popup-scrim {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      background: rgba(8, 12, 18, 0.44);
+      backdrop-filter: blur(8px);
+    }
+
+    .preview-popup-host {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .preview-popup-template {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      pointer-events: auto;
+    }
+
+    .preview-popup-template > [data-overlay-role="global-modal"] {
+      width: 100%;
+      height: 100%;
+    }
+
+    .preview-popup-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #f6f7fb;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .preview-popup-kicker {
+      color: #90cdfb;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .preview-popup-title {
+      margin: 0;
+      padding-right: 28px;
+      font-size: 22px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    .preview-popup-content {
+      margin: 0;
+      color: rgba(246, 247, 251, 0.78);
+      font-size: 15px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+
+    .preview-popup-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .preview-popup-button {
+      min-width: 96px;
+      height: 38px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f6f7fb;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .preview-popup-button.is-secondary {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .preview-popup-button.is-primary {
+      border-color: rgba(13, 153, 255, 0.72);
+      background: #0d99ff;
+    }
+
+    .preview-overlay-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 55;
+      display: grid;
+      align-items: start;
+      justify-items: center;
+      padding: 0;
+      --preview-overlay-mask-color: rgba(8, 12, 18, 0.34);
+      --preview-overlay-backdrop-blur: 10px;
+      --preview-overlay-animation-duration: 180ms;
+      --preview-overlay-drag-y: 0px;
+      --preview-overlay-hidden-offset: 140px;
+    }
+
+    .preview-overlay-layer[hidden] {
+      display: none;
+    }
+
+    .preview-overlay-scrim {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      background: var(--preview-overlay-mask-color);
+      backdrop-filter: blur(var(--preview-overlay-backdrop-blur));
+      opacity: 0;
+      transition: opacity var(--preview-overlay-animation-duration) ease;
+    }
+
+    .preview-overlay-layer.is-open .preview-overlay-scrim,
+    .preview-overlay-layer.is-dragging .preview-overlay-scrim {
+      opacity: 1;
+    }
+
+    .preview-overlay-host {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .preview-overlay-template {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .preview-overlay-frame {
+      position: absolute;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-16px);
+      transition:
+        opacity var(--preview-overlay-animation-duration) ease,
+        transform var(--preview-overlay-animation-duration) ease;
+      pointer-events: none;
+    }
+
+    .preview-overlay-component {
+      position: absolute;
+      overflow: hidden;
+      user-select: none;
+      pointer-events: auto;
+    }
+
+    .preview-overlay-component .shell-inline-html,
+    .preview-overlay-component [data-overlay-role] {
+      width: 100%;
+      height: 100%;
+      pointer-events: auto;
+    }
+
+    .preview-overlay-component > *,
+    .preview-generic-overlay {
+      pointer-events: auto;
+    }
+
+    .preview-overlay-layer.is-open .preview-overlay-frame,
+    .preview-overlay-layer.is-fade.is-open .preview-overlay-frame {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .preview-overlay-layer.is-follow-drag .preview-overlay-frame {
+      transform: translateY(calc(-1 * var(--preview-overlay-hidden-offset)));
+    }
+
+    .preview-overlay-layer.is-follow-drag.is-dragging .preview-overlay-frame {
+      opacity: 1;
+      transform: translateY(calc(var(--preview-overlay-drag-y) - var(--preview-overlay-hidden-offset)));
+      transition: none;
+    }
+
+    .preview-overlay-layer.is-follow-drag.is-open .preview-overlay-frame {
+      opacity: 1;
+      transform: translateY(0);
+      transition:
+        opacity var(--preview-overlay-animation-duration) ease,
+        transform var(--preview-overlay-animation-duration) ease;
+    }
+
+    .preview-overlay-layer.is-rebound .preview-overlay-frame {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--preview-overlay-hidden-offset)));
+    }
+
+    .preview-quick-controls {
+      width: min(900px, calc(100% - 48px));
+      margin: 18px auto 0;
+      padding: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 0 0 22px 22px;
+      background: rgba(25, 29, 38, 0.94);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+      color: #f6f7fb;
+    }
+
+    .preview-overlay-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+
+    .preview-overlay-header p,
+    .preview-generic-overlay p {
+      margin: 0 0 4px;
+      color: rgba(246, 247, 251, 0.58);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .preview-overlay-header h2,
+    .preview-generic-overlay h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0;
+    }
+
+    .preview-overlay-close {
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #f6f7fb;
+      font-size: 20px;
+    }
+
+    .preview-quick-control-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .preview-quick-control {
+      min-height: 64px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(246, 247, 251, 0.78);
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .preview-quick-control.is-active {
+      border-color: rgba(13, 153, 255, 0.72);
+      background: rgba(13, 153, 255, 0.22);
+      color: #f6f7fb;
+    }
+
+    .preview-generic-overlay {
+      width: min(520px, calc(100% - 64px));
+      margin: 90px auto 0;
+      padding: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      background: rgba(25, 29, 38, 0.94);
+      color: #f6f7fb;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+    }
+
+    .preview-generic-overlay .preview-overlay-close {
+      float: right;
+    }
+
+    .preview-generic-overlay span {
+      display: block;
+      margin-top: 10px;
+      color: rgba(246, 247, 251, 0.66);
+      font-size: 14px;
+    }
+
+    .preview-status-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: block;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .preview-status-bar > [data-shell-role="status-bar"] {
+      width: 100%;
+      height: 100%;
+    }
+
+    .preview-status-left,
+    .preview-status-center,
+    .preview-status-right {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .preview-status-center {
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .preview-status-right {
+      justify-content: flex-end;
+      gap: 7px;
+    }
+
+    .preview-status-signal {
+      width: 22px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffffff 0 25%, rgba(255, 255, 255, 0.42) 25% 100%);
+    }
+
+    .preview-status-pill {
+      width: 28px;
+      height: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 999px;
+    }
+
+    .preview-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #54d49c;
     }
 
     .html-component-shell {
@@ -6113,6 +12895,14 @@ function previewStyles() {
     .hmi-text-content {
       width: 100%;
       min-width: 0;
+    }
+
+    .hmi-rectangle-root {
+      width: 100%;
+      height: 100%;
+      display: block;
+      box-sizing: border-box;
+      pointer-events: none;
     }
 
     .preview-frame {
@@ -6160,13 +12950,26 @@ function frameForComponent(component: HmiComponentInstance) {
 }
 
 function previewTargetFrame() {
-  const frame = selectedFrame()
-  if (frame) return frame
+  if (activeEditorSurface !== 'appContent') return frameInstances[0] ?? null
 
+  const frame = selectedFrame()
+  if (isAppContentFrame(frame)) return frame
   const component = selectedComponent()
   if (component) return frameForComponent(component) ?? frameInstances[0] ?? null
 
   return frameInstances[0] ?? null
+}
+
+function renderPreviewZoomToolbar() {
+  return `
+    <div class="preview-zoom-toolbar" aria-label="预览缩放">
+      <button class="preview-zoom-button" data-preview-zoom-action="out" type="button" title="缩小 Command -">−</button>
+      <span class="preview-zoom-label" data-preview-zoom-label>Fit</span>
+      <button class="preview-zoom-button" data-preview-zoom-action="in" type="button" title="放大 Command +">+</button>
+      <button class="preview-zoom-button" data-preview-zoom-action="actual" type="button" title="100% Command 1">100%</button>
+      <button class="preview-zoom-button" data-preview-zoom-action="fit" type="button" title="适应 Command 0">适应</button>
+    </div>
+  `
 }
 
 function buildPreviewDocument() {
@@ -6196,15 +12999,28 @@ function buildPreviewDocument() {
         .join('')
 
       return `
-        <section
-          class="preview-screen"
+        <div
+          class="preview-screen-mount"
+          data-preview-mount
           data-page-id="${escapeHtml(page.id)}"
           data-frame-id="${escapeHtml(frame.id)}"
-          style="width: ${frame.width}px; height: ${frame.height}px; background: ${frame.fill};"
+          data-preview-width="${frame.width}"
+          data-preview-height="${frame.height}"
+          style="width: ${frame.width}px; height: ${frame.height}px;"
           ${activePreviewFrame?.id === frame.id ? '' : 'hidden'}
         >
-          ${componentsHtml}
-        </section>
+          <section
+            class="preview-screen"
+            data-page-id="${escapeHtml(page.id)}"
+            data-frame-id="${escapeHtml(frame.id)}"
+            style="width: ${frame.width}px; height: ${frame.height}px; background: ${frame.fill};"
+          >
+            ${componentsHtml}
+            ${renderPreviewPopupLayer()}
+            ${renderPreviewOverlayLayer()}
+            ${renderPreviewSystemShell(frame)}
+          </section>
+        </div>
       `
     })
     .join('')
@@ -6212,22 +13028,40 @@ function buildPreviewDocument() {
   const previewContent = activePreviewFrame
     ? `
       <main class="preview-shell">
-        ${previewScreensHtml}
+        ${renderPreviewZoomToolbar()}
+        <div class="preview-viewport" data-preview-viewport>
+          <div class="preview-canvas" data-preview-canvas>
+            ${previewScreensHtml}
+          </div>
+        </div>
       </main>
     `
     : `
       <main class="preview-shell">
-        <section class="preview-stage">
-          ${componentInstances
-            .map(
-              (instance) => `
-                <div class="preview-component" style="left: ${instance.x}px; top: ${instance.y}px; width: ${instance.width}px; height: ${instance.height}px;">
-                  ${renderComponentContent(instance)}
-                </div>
-              `
-            )
-            .join('')}
-        </section>
+        ${renderPreviewZoomToolbar()}
+        <div class="preview-viewport" data-preview-viewport>
+          <div class="preview-canvas" data-preview-canvas>
+            <div
+              class="preview-screen-mount"
+              data-preview-mount
+              data-preview-width="1440"
+              data-preview-height="960"
+              style="width: 1440px; height: 960px;"
+            >
+              <section class="preview-stage">
+                ${componentInstances
+                  .map(
+                    (instance) => `
+                      <div class="preview-component" style="left: ${instance.x}px; top: ${instance.y}px; width: ${instance.width}px; height: ${instance.height}px;">
+                        ${renderComponentContent(instance)}
+                      </div>
+                    `
+                  )
+                  .join('')}
+              </section>
+            </div>
+          </div>
+        </div>
       </main>
     `
 
@@ -6242,6 +13076,8 @@ function buildPreviewDocument() {
       </head>
       <body>
         ${previewContent}
+        ${renderPreviewPopupTemplateBank()}
+        ${renderPreviewOverlayTemplateBank()}
         <script>
           function syncPreviewSegmentedSlider(root) {
             const controls = Array.from(root.querySelectorAll('.hmi-segmented-control'))
@@ -6287,15 +13123,617 @@ function buildPreviewDocument() {
             window.setTimeout(() => ripple.remove(), 600)
           }
 
-          function showPreviewFrame(frameId) {
-            const screens = Array.from(document.querySelectorAll('.preview-screen'))
-            const target = screens.find((screen) => screen.dataset.frameId === frameId)
-            if (!target) return
-            screens.forEach((screen) => {
-              screen.hidden = screen !== target
+          const PREVIEW_MIN_ZOOM = ${CANVAS_MIN_ZOOM}
+          const PREVIEW_MAX_ZOOM = ${CANVAS_MAX_ZOOM}
+          const PREVIEW_ZOOM_STEP = ${CANVAS_ZOOM_STEP}
+          let previewZoom = 1
+          let previewZoomMode = 'fit'
+
+          function clampPreviewZoom(value) {
+            return Math.min(Math.max(value || 1, PREVIEW_MIN_ZOOM), PREVIEW_MAX_ZOOM)
+          }
+
+          function previewViewport() {
+            return document.querySelector('[data-preview-viewport]')
+          }
+
+          function previewCanvas() {
+            return document.querySelector('[data-preview-canvas]')
+          }
+
+          function activePreviewMount() {
+            return Array.from(document.querySelectorAll('[data-preview-mount]')).find((mount) => !mount.hidden)
+          }
+
+          function previewMountSize(mount) {
+            return {
+              width: Math.max(Number(mount.dataset.previewWidth || 0) || 0, 1),
+              height: Math.max(Number(mount.dataset.previewHeight || 0) || 0, 1),
+            }
+          }
+
+          function previewCanvasPadding(canvas) {
+            if (!canvas) return { x: 0, y: 0 }
+            const style = window.getComputedStyle(canvas)
+            return {
+              x: (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0),
+              y: (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0),
+            }
+          }
+
+          function calculatePreviewFitZoom() {
+            const viewport = previewViewport()
+            const canvas = previewCanvas()
+            const mount = activePreviewMount()
+            if (!viewport || !mount) return 1
+
+            const padding = previewCanvasPadding(canvas)
+            const size = previewMountSize(mount)
+            const availableWidth = Math.max(viewport.clientWidth - padding.x, 240)
+            const availableHeight = Math.max(viewport.clientHeight - padding.y, 180)
+            return clampPreviewZoom(Math.min(availableWidth / size.width, availableHeight / size.height))
+          }
+
+          function updatePreviewCanvasLayout() {
+            const viewport = previewViewport()
+            const canvas = previewCanvas()
+            const mount = activePreviewMount()
+            if (!viewport || !canvas || !mount) return
+
+            const size = previewMountSize(mount)
+            const padding = previewCanvasPadding(canvas)
+            canvas.classList.toggle('is-overflowing-x', size.width * previewZoom + padding.x > viewport.clientWidth + 1)
+            canvas.classList.toggle('is-overflowing-y', size.height * previewZoom + padding.y > viewport.clientHeight + 1)
+          }
+
+          function previewViewportCenterAnchor() {
+            const viewport = previewViewport()
+            if (!viewport) return null
+            const rect = viewport.getBoundingClientRect()
+            return {
+              clientX: rect.left + rect.width / 2,
+              clientY: rect.top + rect.height / 2,
+            }
+          }
+
+          function capturePreviewZoomAnchor(anchor) {
+            const viewport = previewViewport()
+            const mount = activePreviewMount()
+            if (!anchor || !viewport || !mount) return null
+
+            const viewportRect = viewport.getBoundingClientRect()
+            const offsetX = Math.min(Math.max(anchor.clientX - viewportRect.left, 0), viewport.clientWidth)
+            const offsetY = Math.min(Math.max(anchor.clientY - viewportRect.top, 0), viewport.clientHeight)
+
+            return {
+              offsetX,
+              offsetY,
+              contentX: (viewport.scrollLeft + offsetX - mount.offsetLeft) / previewZoom,
+              contentY: (viewport.scrollTop + offsetY - mount.offsetTop) / previewZoom,
+            }
+          }
+
+          function clampPreviewScroll(value, max) {
+            return Math.max(0, Math.min(value, Math.max(0, max)))
+          }
+
+          function restorePreviewZoomAnchor(anchorState) {
+            const viewport = previewViewport()
+            const mount = activePreviewMount()
+            if (!anchorState || !viewport || !mount) return
+
+            viewport.scrollLeft = clampPreviewScroll(
+              mount.offsetLeft + anchorState.contentX * previewZoom - anchorState.offsetX,
+              viewport.scrollWidth - viewport.clientWidth
+            )
+            viewport.scrollTop = clampPreviewScroll(
+              mount.offsetTop + anchorState.contentY * previewZoom - anchorState.offsetY,
+              viewport.scrollHeight - viewport.clientHeight
+            )
+          }
+
+          function centerActivePreviewMount() {
+            const viewport = previewViewport()
+            const mount = activePreviewMount()
+            if (!viewport || !mount) return
+
+            viewport.scrollLeft = clampPreviewScroll(
+              mount.offsetLeft + mount.offsetWidth / 2 - viewport.clientWidth / 2,
+              viewport.scrollWidth - viewport.clientWidth
+            )
+            viewport.scrollTop = clampPreviewScroll(
+              mount.offsetTop + mount.offsetHeight / 2 - viewport.clientHeight / 2,
+              viewport.scrollHeight - viewport.clientHeight
+            )
+          }
+
+          function applyPreviewZoom(nextZoom, mode, anchor) {
+            const anchorState = capturePreviewZoomAnchor(anchor)
+            previewZoom = clampPreviewZoom(nextZoom)
+            previewZoomMode = mode || 'manual'
+            document.querySelectorAll('[data-preview-mount]').forEach((mount) => {
+              const size = previewMountSize(mount)
+              const target = mount.querySelector('.preview-screen, .preview-stage')
+              mount.style.width = size.width * previewZoom + 'px'
+              mount.style.height = size.height * previewZoom + 'px'
+              if (target) target.style.transform = 'scale(' + previewZoom + ')'
             })
+
+            const label = document.querySelector('[data-preview-zoom-label]')
+            if (label) {
+              label.textContent = Math.round(previewZoom * 100) + '%'
+              label.title = previewZoomMode === 'fit' ? '适应画布大小' : '自定义缩放'
+            }
+            updatePreviewCanvasLayout()
+            restorePreviewZoomAnchor(anchorState)
             syncPreviewSegmentedSlider(document)
           }
+
+          function setPreviewFitZoom() {
+            applyPreviewZoom(calculatePreviewFitZoom(), 'fit')
+            centerActivePreviewMount()
+          }
+
+          function setPreviewActualZoom() {
+            applyPreviewZoom(1, 'manual', previewViewportCenterAnchor())
+          }
+
+          function stepPreviewZoom(direction, anchor) {
+            applyPreviewZoom(
+              previewZoom * (direction > 0 ? PREVIEW_ZOOM_STEP : 1 / PREVIEW_ZOOM_STEP),
+              'manual',
+              anchor || previewViewportCenterAnchor()
+            )
+          }
+
+          function updatePreviewZoomForCurrentFrame() {
+            if (previewZoomMode === 'fit') {
+              setPreviewFitZoom()
+            } else {
+              applyPreviewZoom(previewZoom, 'manual')
+              centerActivePreviewMount()
+            }
+          }
+
+          function showPreviewFrame(frameId) {
+            const mounts = Array.from(document.querySelectorAll('[data-preview-mount][data-frame-id]'))
+            const target = mounts.find((mount) => mount.dataset.frameId === frameId)
+            if (!target) return
+            closePreviewPopup()
+            closePreviewOverlay()
+            mounts.forEach((mount) => {
+              mount.hidden = mount !== target
+            })
+            updatePreviewZoomForCurrentFrame()
+          }
+
+          function activePreviewScreen() {
+            return activePreviewMount()?.querySelector('.preview-screen, .preview-stage')
+          }
+
+          function normalizePreviewWheelDelta(event) {
+            const multiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1
+            return event.deltaY * multiplier
+          }
+
+          function previewZoomFactorFromWheel(event) {
+            return Math.exp(-normalizePreviewWheelDelta(event) * ${CANVAS_WHEEL_ZOOM_SENSITIVITY})
+          }
+
+          let isPreviewSpacePressed = false
+          let previewPanState = null
+
+          function setPreviewSpacePressed(nextValue) {
+            isPreviewSpacePressed = nextValue
+            const shell = document.querySelector('.preview-shell')
+            if (shell) shell.classList.toggle('is-space-panning', isPreviewSpacePressed)
+          }
+
+          function finishPreviewViewportPan(event) {
+            const viewport = previewViewport()
+            if (!previewPanState || !viewport || previewPanState.pointerId !== event.pointerId) return
+
+            if (viewport.releasePointerCapture) {
+              try {
+                viewport.releasePointerCapture(event.pointerId)
+              } catch {
+                // Pointer capture can already be released when the browser cancels a sequence.
+              }
+            }
+            viewport.classList.remove('is-panning')
+            previewPanState = null
+          }
+
+          function bindPreviewViewportInteractions() {
+            const viewport = previewViewport()
+            if (!viewport) return
+
+            viewport.addEventListener('wheel', (event) => {
+              if (event.metaKey || event.ctrlKey) {
+                event.preventDefault()
+                event.stopPropagation()
+                applyPreviewZoom(previewZoom * previewZoomFactorFromWheel(event), 'manual', {
+                  clientX: event.clientX,
+                  clientY: event.clientY,
+                })
+                return
+              }
+
+              if (event.shiftKey && Math.abs(event.deltaX) < Math.abs(event.deltaY)) {
+                event.preventDefault()
+                viewport.scrollLeft += event.deltaY
+              }
+            }, { passive: false })
+
+            viewport.addEventListener('pointerdown', (event) => {
+              if (event.button !== 1 && !isPreviewSpacePressed) return
+              event.preventDefault()
+              event.stopPropagation()
+
+              previewPanState = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                scrollLeft: viewport.scrollLeft,
+                scrollTop: viewport.scrollTop,
+              }
+              viewport.classList.add('is-panning')
+              if (viewport.setPointerCapture) {
+                try {
+                  viewport.setPointerCapture(event.pointerId)
+                } catch {
+                  // Some embedded preview content can already own capture; document-level movement is not required here.
+                }
+              }
+            })
+
+            viewport.addEventListener('pointermove', (event) => {
+              if (!previewPanState || previewPanState.pointerId !== event.pointerId) return
+              event.preventDefault()
+              viewport.scrollLeft = previewPanState.scrollLeft - (event.clientX - previewPanState.startX)
+              viewport.scrollTop = previewPanState.scrollTop - (event.clientY - previewPanState.startY)
+            })
+
+            viewport.addEventListener('pointerup', finishPreviewViewportPan)
+            viewport.addEventListener('pointercancel', finishPreviewViewportPan)
+          }
+
+          function closePreviewPopup() {
+            document.querySelectorAll('[data-popup-layer]').forEach((layer) => {
+              const host = layer.querySelector('[data-popup-host]')
+              if (host) host.innerHTML = ''
+              layer.hidden = true
+            })
+          }
+
+          function closePreviewOverlay() {
+            document.querySelectorAll('[data-overlay-layer]').forEach((layer) => {
+              closePreviewOverlayLayer(layer)
+            })
+          }
+
+          function openPreviewPopup(popupId) {
+            const screen = activePreviewScreen()
+            const layer = screen && screen.querySelector('[data-popup-layer]')
+            const host = layer && layer.querySelector('[data-popup-host]')
+            const template = Array.from(document.querySelectorAll('[data-popup-template]')).find(
+              (item) => item.dataset.popupTemplate === popupId
+            )
+
+            if (!screen || !layer || !host || !template) return
+
+            closePreviewPopup()
+            closePreviewOverlay()
+            host.innerHTML = template.outerHTML
+            layer.hidden = false
+          }
+
+          function normalizePreviewOverlayId(overlayId) {
+            return overlayId === '${LEGACY_QUICK_CONTROLS_OVERLAY_ID}' ? '${OVERLAY_QUICK_PANEL_COMPONENT_ID}' : overlayId
+          }
+
+          function resetPreviewOverlayLayer(layer) {
+            layer.classList.remove('is-open', 'is-fade', 'is-follow-drag', 'is-dragging', 'is-rebound')
+            layer.style.setProperty('--preview-overlay-drag-y', '0px')
+            const scrim = layer.querySelector('.preview-overlay-scrim')
+            if (scrim) scrim.style.removeProperty('opacity')
+          }
+
+          function closePreviewOverlayLayer(layer) {
+            const host = layer.querySelector('[data-overlay-host]')
+            resetPreviewOverlayLayer(layer)
+            if (host) host.innerHTML = ''
+            layer.hidden = true
+          }
+
+          function previewOverlayAnimation(overlayId) {
+            const normalizedOverlayId = normalizePreviewOverlayId(overlayId)
+            const template = Array.from(document.querySelectorAll('[data-overlay-template]')).find(
+              (item) => item.dataset.overlayTemplate === normalizedOverlayId
+            )
+            return template && template.dataset.overlayOpenAnimation === 'fade' ? 'fade' : 'follow-drag'
+          }
+
+          function configurePreviewOverlayLayer(layer, template) {
+            const animation = template.dataset.overlayOpenAnimation === 'fade' ? 'fade' : 'follow-drag'
+            const duration = Math.min(Math.max(Number(template.dataset.overlayAnimationDuration || 180) || 180, 60), 1200)
+
+            layer.style.setProperty('--preview-overlay-mask-color', template.dataset.overlayMaskColor || 'rgba(8, 12, 18, 0.34)')
+            layer.style.setProperty('--preview-overlay-backdrop-blur', template.dataset.overlayBackdropBlur || '10px')
+            layer.style.setProperty('--preview-overlay-animation-duration', duration + 'ms')
+            layer.style.setProperty('--preview-overlay-drag-y', '0px')
+            layer.style.setProperty('--preview-overlay-hidden-offset', '140px')
+
+            return animation
+          }
+
+          function previewOverlayDuration(layer) {
+            const raw = layer.style.getPropertyValue('--preview-overlay-animation-duration') || '180ms'
+            return Math.min(Math.max(parseFloat(raw) || 180, 60), 1200)
+          }
+
+          function previewOverlayScale(layer) {
+            const frame = layer.querySelector('.preview-overlay-frame')
+            if (!frame) return 1
+
+            const frameRect = frame.getBoundingClientRect()
+            const frameHeight = frame.offsetHeight || Number.parseFloat(frame.style.height || '0') || frameRect.height || 1
+            return Math.max(frameRect.height / frameHeight, 0.01)
+          }
+
+          function previewOverlayHiddenOffset(layer) {
+            const frame = layer.querySelector('.preview-overlay-frame')
+            const sheet = layer.querySelector('.hmi-quick-panel-sheet')
+            if (!frame) return 140
+
+            const frameRect = frame.getBoundingClientRect()
+            const scale = previewOverlayScale(layer)
+            const frameHeight = frame.offsetHeight || Number.parseFloat(frame.style.height || '0') || frameRect.height / scale || 140
+
+            if (sheet) {
+              const sheetRect = sheet.getBoundingClientRect()
+              const sheetTop = (sheetRect.top - frameRect.top) / scale
+              const sheetHeight = sheetRect.height / scale || sheet.offsetHeight || 140
+              const sheetBottom = sheetTop + sheetHeight
+              const sheetIsInsideFrame = sheetBottom > 0 && sheetTop < frameHeight
+
+              if (sheetIsInsideFrame) {
+                return Math.ceil(Math.max(sheetTop, 0) + sheetHeight + 24)
+              }
+            }
+
+            return Math.ceil(frameHeight)
+          }
+
+          function updatePreviewOverlayHiddenOffset(layer) {
+            const hiddenOffset = previewOverlayHiddenOffset(layer)
+            layer.style.setProperty('--preview-overlay-hidden-offset', hiddenOffset + 'px')
+            return hiddenOffset
+          }
+
+          function preparePreviewOverlay(overlayId) {
+            const normalizedOverlayId = normalizePreviewOverlayId(overlayId)
+            const screen = activePreviewScreen()
+            const layer = screen && screen.querySelector('[data-overlay-layer]')
+            const host = layer && layer.querySelector('[data-overlay-host]')
+            const template = Array.from(document.querySelectorAll('[data-overlay-template]')).find(
+              (item) => item.dataset.overlayTemplate === normalizedOverlayId
+            )
+
+            if (!screen || !layer || !host || !template) return
+
+            closePreviewPopup()
+            closePreviewOverlay()
+            host.innerHTML = template.outerHTML
+            resetPreviewOverlayLayer(layer)
+            const animation = configurePreviewOverlayLayer(layer, template)
+
+            return {
+              screen,
+              layer,
+              host,
+              template,
+              animation,
+            }
+          }
+
+          function openPreviewOverlay(overlayId, options) {
+            const prepared = preparePreviewOverlay(overlayId)
+            if (!prepared) return null
+
+            const animation = options && options.animation ? options.animation : prepared.animation
+            const dragY = Math.max(Number(options && options.dragY ? options.dragY : 0) || 0, 0)
+
+            prepared.layer.hidden = false
+            updatePreviewOverlayHiddenOffset(prepared.layer)
+            prepared.layer.classList.add(animation === 'fade' ? 'is-fade' : 'is-follow-drag')
+            prepared.layer.style.setProperty('--preview-overlay-drag-y', dragY + 'px')
+            prepared.layer.getBoundingClientRect()
+            window.requestAnimationFrame(() => {
+              prepared.layer.style.setProperty('--preview-overlay-drag-y', '0px')
+              prepared.layer.classList.add('is-open')
+            })
+
+            return prepared
+          }
+
+          function beginPreviewOverlayDrag(overlayId) {
+            const prepared = preparePreviewOverlay(overlayId)
+            if (!prepared || prepared.animation !== 'follow-drag') return null
+
+            prepared.layer.hidden = false
+            updatePreviewOverlayHiddenOffset(prepared.layer)
+            prepared.layer.classList.add('is-follow-drag', 'is-dragging')
+            prepared.layer.style.setProperty('--preview-overlay-drag-y', '0px')
+            prepared.layer.getBoundingClientRect()
+
+            return prepared
+          }
+
+          function updatePreviewOverlayDrag(dragState, dy, threshold) {
+            if (!dragState) return
+            const scale = previewOverlayScale(dragState.layer)
+            const maxDragY = Math.max((dragState.screen.clientHeight || dy) / scale, dy / scale)
+            const dragY = Math.max(Math.min(dy / scale, maxDragY), 0)
+            const scrim = dragState.layer.querySelector('.preview-overlay-scrim')
+
+            dragState.layer.style.setProperty('--preview-overlay-drag-y', dragY + 'px')
+            if (scrim) {
+              const opacity = Math.min(Math.max(dragY / Math.max(threshold * 1.6, 80), 0), 1)
+              scrim.style.opacity = String(opacity)
+            }
+          }
+
+          function finishPreviewOverlayDrag(dragState, shouldOpen) {
+            if (!dragState) return
+
+            if (shouldOpen) {
+              dragState.layer.classList.add('is-open')
+              dragState.layer.classList.remove('is-dragging', 'is-rebound')
+              const scrim = dragState.layer.querySelector('.preview-overlay-scrim')
+              if (scrim) scrim.style.removeProperty('opacity')
+              window.requestAnimationFrame(() => {
+                dragState.layer.style.setProperty('--preview-overlay-drag-y', '0px')
+              })
+              return
+            }
+
+            dragState.layer.classList.remove('is-dragging', 'is-open')
+            dragState.layer.classList.add('is-rebound')
+            window.setTimeout(() => {
+              if (dragState.layer.classList.contains('is-rebound')) closePreviewOverlayLayer(dragState.layer)
+            }, previewOverlayDuration(dragState.layer))
+          }
+
+          function bindPreviewOverlayDismissControls() {
+            document.querySelectorAll('[data-overlay-layer]').forEach((layer) => {
+              const handleDismiss = (event) => {
+                const rawTarget = event.target
+                const target = rawTarget && rawTarget.closest ? rawTarget : rawTarget && rawTarget.parentElement
+                if (!target) return
+
+                const dismissTarget = target.closest('[data-close-overlay], [data-overlay-dismiss], .preview-overlay-scrim')
+                if (!dismissTarget || !layer.contains(dismissTarget)) return
+
+                closePreviewOverlay()
+                event.preventDefault()
+                event.stopPropagation()
+              }
+
+              layer.addEventListener('pointerdown', handleDismiss, true)
+              layer.addEventListener('click', handleDismiss, true)
+            })
+          }
+
+          let activeShellContainerDrag = null
+
+          function bindShellContainerGestures() {
+            document.querySelectorAll('[data-shell-container-action="openOverlay"]').forEach((shell) => {
+              shell.addEventListener('pointerdown', (event) => {
+                if (event.button !== undefined && event.button !== 0) return
+                const overlayId = normalizePreviewOverlayId(shell.dataset.openOverlayId || shell.dataset.overlayTarget || '')
+                activeShellContainerDrag = {
+                  shell,
+                  pointerId: event.pointerId,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  threshold: Math.max(Number(shell.dataset.shellDragThreshold || 48), 12),
+                  overlayId,
+                  animation: previewOverlayAnimation(overlayId),
+                  overlayDrag: null,
+                  opened: false,
+                  dragging: false,
+                  triggered: false,
+                  lastDy: 0,
+                }
+                if (shell.setPointerCapture) {
+                  try {
+                    shell.setPointerCapture(event.pointerId)
+                  } catch {
+                    // The pointer may already be captured by the browser; the document listeners still track it.
+                  }
+                }
+              })
+            })
+
+            document.addEventListener('pointermove', (event) => {
+              if (!activeShellContainerDrag || activeShellContainerDrag.pointerId !== event.pointerId) return
+              const dx = event.clientX - activeShellContainerDrag.startX
+              const dy = event.clientY - activeShellContainerDrag.startY
+              const isVerticalDrag = dy > 2 && Math.abs(dy) > Math.abs(dx) * 1.15
+              if (!isVerticalDrag) return
+
+              event.preventDefault()
+              event.stopPropagation()
+              activeShellContainerDrag.dragging = true
+              activeShellContainerDrag.lastDy = Math.max(dy, 0)
+              activeShellContainerDrag.shell.dataset.shellSuppressClick = 'true'
+
+              if (
+                activeShellContainerDrag.animation === 'follow-drag' &&
+                activeShellContainerDrag.overlayId &&
+                !activeShellContainerDrag.overlayDrag
+              ) {
+                activeShellContainerDrag.overlayDrag = beginPreviewOverlayDrag(activeShellContainerDrag.overlayId)
+              }
+
+              if (activeShellContainerDrag.overlayDrag) {
+                updatePreviewOverlayDrag(activeShellContainerDrag.overlayDrag, dy, activeShellContainerDrag.threshold)
+              }
+
+              activeShellContainerDrag.triggered = dy >= activeShellContainerDrag.threshold
+
+              if (!activeShellContainerDrag.triggered) return
+
+              if (
+                activeShellContainerDrag.animation !== 'follow-drag' &&
+                activeShellContainerDrag.overlayId &&
+                !activeShellContainerDrag.opened
+              ) {
+                openPreviewOverlay(activeShellContainerDrag.overlayId, { animation: activeShellContainerDrag.animation })
+                activeShellContainerDrag.opened = true
+              }
+            }, { passive: false })
+
+            const finishContainerDrag = (event, cancelled) => {
+              if (!activeShellContainerDrag || activeShellContainerDrag.pointerId !== event.pointerId) return
+              const shell = activeShellContainerDrag.shell
+              const shouldOpen = activeShellContainerDrag.triggered && !cancelled
+              const shouldSuppressClick = activeShellContainerDrag.dragging || shouldOpen
+              if (activeShellContainerDrag.overlayDrag) {
+                finishPreviewOverlayDrag(activeShellContainerDrag.overlayDrag, shouldOpen)
+              } else if (shouldOpen && activeShellContainerDrag.overlayId && !activeShellContainerDrag.opened) {
+                openPreviewOverlay(activeShellContainerDrag.overlayId, { animation: activeShellContainerDrag.animation })
+              }
+              if (shell.releasePointerCapture) {
+                try {
+                  shell.releasePointerCapture(event.pointerId)
+                } catch {
+                  // Ignore capture release races; the pointer sequence is already ending.
+                }
+              }
+              activeShellContainerDrag = null
+              if (shouldSuppressClick) {
+                window.setTimeout(() => {
+                  delete shell.dataset.shellSuppressClick
+                }, 180)
+              } else {
+                delete shell.dataset.shellSuppressClick
+              }
+            }
+
+            document.addEventListener('pointerup', (event) => finishContainerDrag(event, false))
+            document.addEventListener('pointercancel', (event) => finishContainerDrag(event, true))
+
+            document.addEventListener('click', (event) => {
+              const shell = event.target.closest('[data-shell-container-action="openOverlay"]')
+              if (shell && shell.dataset.shellSuppressClick === 'true') {
+                event.preventDefault()
+                event.stopPropagation()
+              }
+            }, true)
+          }
+
           document.querySelectorAll('.hmi-segmented-control').forEach((control) => {
             control.addEventListener('click', (event) => {
               const item = event.target.closest('.hmi-segment-item')
@@ -6303,13 +13741,84 @@ function buildPreviewDocument() {
               control.dataset.selectedIndex = item.dataset.index || '0'
               syncPreviewSegmentedSlider(document)
               createPreviewRipple(event, item)
-              if (item.dataset.prototypeTrigger === 'click' && item.dataset.jumpFrameId) {
+              if (item.dataset.prototypeTrigger === 'click' && item.dataset.prototypeAction === 'openPopup' && item.dataset.openPopupId) {
+                window.setTimeout(() => openPreviewPopup(item.dataset.openPopupId), 120)
+              } else if (item.dataset.prototypeTrigger === 'click' && item.dataset.prototypeAction === 'openOverlay' && item.dataset.openOverlayId) {
+                window.setTimeout(() => openPreviewOverlay(item.dataset.openOverlayId), 120)
+              } else if (item.dataset.prototypeTrigger === 'click' && item.dataset.jumpFrameId) {
                 window.setTimeout(() => showPreviewFrame(item.dataset.jumpFrameId), 120)
               }
             })
           })
-          window.addEventListener('load', () => syncPreviewSegmentedSlider(document))
-          window.addEventListener('resize', () => syncPreviewSegmentedSlider(document))
+          document.addEventListener('click', (event) => {
+            const trigger = event.target.closest('[data-prototype-trigger="click"][data-prototype-action]')
+            if (trigger && !trigger.classList.contains('hmi-segment-item')) {
+              if (trigger.dataset.prototypeAction === 'openPopup' && trigger.dataset.openPopupId) {
+                openPreviewPopup(trigger.dataset.openPopupId)
+              } else if (trigger.dataset.prototypeAction === 'openOverlay' && trigger.dataset.openOverlayId) {
+                openPreviewOverlay(trigger.dataset.openOverlayId)
+              } else if (trigger.dataset.jumpFrameId) {
+                showPreviewFrame(trigger.dataset.jumpFrameId)
+              }
+              return
+            }
+            if (event.target.closest('[data-close-popup]')) closePreviewPopup()
+            if (event.target.closest('[data-close-overlay], [data-overlay-dismiss]')) closePreviewOverlay()
+          })
+          document.querySelectorAll('[data-preview-zoom-action]').forEach((button) => {
+            button.addEventListener('click', () => {
+              const action = button.dataset.previewZoomAction
+              if (action === 'in') stepPreviewZoom(1)
+              if (action === 'out') stepPreviewZoom(-1)
+              if (action === 'actual') setPreviewActualZoom()
+              if (action === 'fit') setPreviewFitZoom()
+            })
+          })
+          bindPreviewViewportInteractions()
+          bindPreviewOverlayDismissControls()
+          window.addEventListener('keydown', (event) => {
+            const target = event.target && event.target.closest ? event.target : null
+            if (target && target.closest('input, textarea, select, [contenteditable="true"]')) return
+
+            const hasPrimaryModifier = event.metaKey || event.ctrlKey
+            const key = event.key.toLowerCase()
+            if (!hasPrimaryModifier && !event.altKey && event.code === 'Space') {
+              event.preventDefault()
+              if (!event.repeat) setPreviewSpacePressed(true)
+              return
+            }
+            if (hasPrimaryModifier && (key === '+' || key === '=')) {
+              event.preventDefault()
+              stepPreviewZoom(1)
+              return
+            }
+            if (hasPrimaryModifier && (key === '-' || key === '_')) {
+              event.preventDefault()
+              stepPreviewZoom(-1)
+              return
+            }
+            if (hasPrimaryModifier && key === '1') {
+              event.preventDefault()
+              setPreviewActualZoom()
+              return
+            }
+            if (hasPrimaryModifier && key === '0') {
+              event.preventDefault()
+              setPreviewFitZoom()
+              return
+            }
+            if (event.key === 'Escape') {
+              closePreviewPopup()
+              closePreviewOverlay()
+            }
+          })
+          window.addEventListener('keyup', (event) => {
+            if (event.code === 'Space') setPreviewSpacePressed(false)
+          })
+          window.addEventListener('blur', () => setPreviewSpacePressed(false))
+          bindShellContainerGestures()
+          window.addEventListener('load', () => setPreviewFitZoom())
+          window.addEventListener('resize', () => updatePreviewZoomForCurrentFrame())
         </script>
       </body>
     </html>
@@ -6386,6 +13895,10 @@ function bindGlobalControls() {
   document.getElementById('openHtmlComponentDialog')?.addEventListener('click', openHtmlComponentDialog)
   document.getElementById('closeHtmlComponentDialog')?.addEventListener('click', closeHtmlComponentDialog)
   document.getElementById('addHtmlComponentButton')?.addEventListener('click', () => void addHtmlComponentDefinition())
+  document.getElementById('openPopupLibraryButton')?.addEventListener('click', openPopupLibraryDialog)
+  document.getElementById('closePopupLibraryDialog')?.addEventListener('click', closePopupLibraryDialog)
+  document.getElementById('undoButton')?.addEventListener('click', undoActiveDocument)
+  document.getElementById('redoButton')?.addEventListener('click', redoActiveDocument)
   document.getElementById('closePrototypeInteractionDialog')?.addEventListener('click', closePrototypeInteractionDialog)
   document.getElementById('savePrototypeInteractionButton')?.addEventListener('click', savePrototypeInteraction)
   document.getElementById('clearPrototypeInteractionButton')?.addEventListener('click', clearPrototypeInteraction)
@@ -6399,11 +13912,12 @@ function bindGlobalControls() {
   document.getElementById('addFrameInlineButton')?.addEventListener('click', addFrame)
   document.getElementById('addPageButton')?.addEventListener('click', addPage)
   document.getElementById('previewButton')?.addEventListener('click', openPreviewWindow)
-  document.getElementById('zoomOutButton')?.addEventListener('click', () => zoomFromViewportCenter(-0.1))
-  document.getElementById('zoomInButton')?.addEventListener('click', () => zoomFromViewportCenter(0.1))
+  document.getElementById('zoomOutButton')?.addEventListener('click', () => stepCanvasZoomFromViewportCenter(-1))
+  document.getElementById('zoomInButton')?.addEventListener('click', () => stepCanvasZoomFromViewportCenter(1))
 
   const viewport = document.getElementById('canvasViewport')
   const htmlComponentDialog = document.getElementById('htmlComponentDialog')
+  const popupLibraryDialog = document.getElementById('popupLibraryDialog')
   const prototypeInteractionDialog = document.getElementById('prototypeInteractionDialog')
   const componentLibraryImportInput = document.getElementById('componentLibraryImportInput') as HTMLInputElement | null
 
@@ -6423,6 +13937,9 @@ function bindGlobalControls() {
   htmlComponentDialog?.addEventListener('pointerdown', (event) => {
     if (event.target === htmlComponentDialog) closeHtmlComponentDialog()
   })
+  popupLibraryDialog?.addEventListener('pointerdown', (event) => {
+    if (event.target === popupLibraryDialog) closePopupLibraryDialog()
+  })
   prototypeInteractionDialog?.addEventListener('pointerdown', (event) => {
     if (event.target === prototypeInteractionDialog) closePrototypeInteractionDialog()
   })
@@ -6441,6 +13958,28 @@ function bindGlobalControls() {
 
   viewport?.addEventListener('pointerdown', (event) => {
     const target = event.target as HTMLElement
+    if (isResourceEditorSurface()) {
+      if (target.closest('.hmi-component-frame') || target.closest('.hmi-frame')) return
+      if (editingTextComponentId) commitTextEditing()
+      if (event.button === 1 || isSpacePressed) {
+        startViewportPan(event)
+        return
+      }
+      if (activeEditorTool === 'text') {
+        startTextCreation(event)
+        return
+      }
+      if (activeEditorTool === 'rectangle') {
+        startRectangleCreation(event)
+        return
+      }
+      const resourceFrame = activeResourceFrame()
+      if (resourceFrame) {
+        selectOnly('frame', resourceFrame.id)
+        renderSelectionUi()
+      }
+      return
+    }
     if (target.closest('.hmi-component-frame')) return
     if (editingTextComponentId) commitTextEditing()
 
@@ -6450,10 +13989,11 @@ function bindGlobalControls() {
     }
 
     if (activeEditorTool === 'text') {
-      if (event.button !== 0) return
-      event.preventDefault()
-      event.stopPropagation()
-      addTextComponentAt(screenToCanvas(event.clientX, event.clientY))
+      startTextCreation(event)
+      return
+    }
+    if (activeEditorTool === 'rectangle') {
+      startRectangleCreation(event)
       return
     }
 
@@ -6471,8 +14011,7 @@ function bindGlobalControls() {
       closePageContextMenu()
 
       if (event.ctrlKey || event.metaKey) {
-        const direction = event.deltaY > 0 ? -0.08 : 0.08
-        zoomCanvasAt(canvasScale + direction, event.clientX, event.clientY)
+        zoomCanvasAt(canvasScale * canvasZoomFactorFromWheel(event), event.clientX, event.clientY)
         return
       }
 
@@ -6493,12 +14032,84 @@ function bindGlobalControls() {
       }
       closePageContextMenu()
       closeHtmlComponentDialog()
+      closePopupLibraryDialog()
       closePrototypeInteractionDialog()
       setActiveEditorTool('select')
       return
     }
 
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+
+    const hasPrimaryModifier = event.metaKey || event.ctrlKey
+    const key = event.key.toLowerCase()
+
+    if (hasPrimaryModifier && (key === '+' || key === '=' || event.code === 'Equal' || event.code === 'NumpadAdd')) {
+      event.preventDefault()
+      stepCanvasZoomFromViewportCenter(1)
+      return
+    }
+
+    if (hasPrimaryModifier && (key === '-' || key === '_' || event.code === 'Minus' || event.code === 'NumpadSubtract')) {
+      event.preventDefault()
+      stepCanvasZoomFromViewportCenter(-1)
+      return
+    }
+
+    if (hasPrimaryModifier && key === '1') {
+      event.preventDefault()
+      setCanvasActualZoom()
+      return
+    }
+
+    if (hasPrimaryModifier && key === '0') {
+      event.preventDefault()
+      fitViewToObjects(allCanvasObjects())
+      return
+    }
+
+    if (hasPrimaryModifier && key === 'z') {
+      event.preventDefault()
+      if (event.shiftKey) {
+        redoActiveDocument()
+      } else {
+        undoActiveDocument()
+      }
+      return
+    }
+
+    if (hasPrimaryModifier && !event.shiftKey && key === 'c') {
+      event.preventDefault()
+      copySelectedObjects()
+      return
+    }
+
+    if (hasPrimaryModifier && !event.shiftKey && key === 'x') {
+      event.preventDefault()
+      cutSelectedObjects()
+      return
+    }
+
+    if (hasPrimaryModifier && !event.shiftKey && key === 'd') {
+      event.preventDefault()
+      duplicateSelectedObjects()
+      return
+    }
+
+    if (hasPrimaryModifier && key === 'g') {
+      event.preventDefault()
+      if (event.shiftKey) {
+        ungroupSelectedComponents()
+      } else {
+        groupSelectedComponents()
+      }
+      return
+    }
+
+    if (hasPrimaryModifier && !event.shiftKey && key === 'v') {
+      event.preventDefault()
+      pasteClipboardObjects()
+      return
+    }
 
     if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === 't') {
       event.preventDefault()
@@ -6507,6 +14118,16 @@ function bindGlobalControls() {
         return
       }
       setActiveEditorTool('text')
+      return
+    }
+
+    if (!event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'r') {
+      event.preventDefault()
+      if (!canEditDocument()) {
+        showReadOnlyNotice()
+        return
+      }
+      setActiveEditorTool('rectangle')
       return
     }
 
@@ -6521,16 +14142,10 @@ function bindGlobalControls() {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
       event.preventDefault()
       setSelection([
-        ...frameInstances.map((frame) => targetKey('frame', frame.id)),
-        ...componentInstances.map((component) => targetKey('component', component.id)),
+        ...editorFrameInstances().map((frame) => targetKey('frame', frame.id)),
+        ...editorComponentInstances().map((component) => targetKey('component', component.id)),
       ])
       renderAll()
-      return
-    }
-
-    if ((event.metaKey || event.ctrlKey) && event.key === '0') {
-      event.preventDefault()
-      fitViewToObjects(allCanvasObjects())
       return
     }
 
@@ -6549,15 +14164,26 @@ function bindGlobalControls() {
   })
 }
 
-function zoomFromViewportCenter(delta: number) {
+function canvasViewportCenter() {
   const viewport = document.getElementById('canvasViewport')
   const rect = viewport?.getBoundingClientRect()
-  if (!rect) {
-    zoomCanvasAt(canvasScale + delta)
-    return
-  }
+  if (!rect) return null
 
-  zoomCanvasAt(canvasScale + delta, rect.left + rect.width / 2, rect.top + rect.height / 2)
+  return {
+    clientX: rect.left + rect.width / 2,
+    clientY: rect.top + rect.height / 2,
+  }
+}
+
+function stepCanvasZoomFromViewportCenter(direction: number) {
+  const anchor = canvasViewportCenter()
+  const factor = direction > 0 ? CANVAS_ZOOM_STEP : 1 / CANVAS_ZOOM_STEP
+  zoomCanvasAt(canvasScale * factor, anchor?.clientX, anchor?.clientY)
+}
+
+function setCanvasActualZoom() {
+  const anchor = canvasViewportCenter()
+  zoomCanvasAt(1, anchor?.clientX, anchor?.clientY)
 }
 
 function mountLibraryPreview() {
