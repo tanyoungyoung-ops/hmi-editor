@@ -1,0 +1,10 @@
+{
+  "id": "system-status-bar",
+  "name": "状态栏",
+  "category": "System Shell",
+  "kind": "htmlComponent",
+  "width": 960,
+  "height": 44,
+  "badge": "内置",
+  "description": "车机系统外壳层状态栏模板，用于时间、信号、电量和系统状态展示。"
+}

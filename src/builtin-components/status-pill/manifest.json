@@ -1,0 +1,10 @@
+{
+  "id": "status-pill",
+  "name": "状态标签",
+  "category": "信息展示",
+  "kind": "htmlComponent",
+  "width": 112,
+  "height": 36,
+  "badge": "内置",
+  "description": "车机 HMI 常用在线、连接、同步等状态标签。"
+}

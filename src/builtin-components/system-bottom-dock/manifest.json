@@ -1,0 +1,10 @@
+{
+  "id": "system-bottom-dock",
+  "name": "底部 Dock",
+  "category": "System Shell",
+  "kind": "htmlComponent",
+  "width": 960,
+  "height": 78,
+  "badge": "内置",
+  "description": "车机系统外壳层底部 Dock 模板，预留导航项和交互目标标记，便于自由编辑和绑定跳转或弹窗。"
+}

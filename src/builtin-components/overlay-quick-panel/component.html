@@ -1,0 +1,262 @@
+<div
+  class="hmi-overlay-quick-panel-source"
+  data-overlay-role="quick-control-panel"
+  data-overlay-editable="true"
+  data-overlay-animation-options="fade,follow-drag"
+  data-overlay-open-animation="follow-drag"
+  data-overlay-mask-color="rgba(7, 10, 16, 0.48)"
+  data-overlay-backdrop-blur="12px"
+  data-overlay-animation-duration="180"
+  style="--quick-panel-mask-color: rgba(7, 10, 16, 0.48); --quick-panel-backdrop-blur: 12px; --quick-panel-animation-duration: 180ms;"
+>
+  <div class="hmi-quick-panel-backdrop" data-overlay-dismiss="backdrop"></div>
+  <section class="hmi-quick-panel-sheet" aria-label="快捷控制面板">
+    <header class="hmi-quick-panel-header">
+      <div>
+        <div class="hmi-quick-panel-title">快捷控制</div>
+        <div class="hmi-quick-panel-subtitle">车辆设置 · 在线</div>
+      </div>
+      <button class="hmi-quick-panel-close" type="button" data-overlay-dismiss="close" aria-label="关闭">×</button>
+    </header>
+
+    <div class="hmi-quick-grid" data-quick-panel-section="toggles">
+      <button class="hmi-quick-tile is-active" type="button" data-quick-action="wifi" data-interaction-target="wifi">
+        <span class="hmi-quick-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Zm-5.1-5.2 1.6 1.6a5 5 0 0 1 7 0l1.6-1.6a7.3 7.3 0 0 0-10.2 0Zm-3.4-3.4 1.6 1.6a9.7 9.7 0 0 1 13.8 0l1.6-1.6a12 12 0 0 0-17 0Z" />
+          </svg>
+        </span>
+        <span class="hmi-quick-label">无线网络</span>
+      </button>
+      <button class="hmi-quick-tile" type="button" data-quick-action="bluetooth" data-interaction-target="bluetooth">
+        <span class="hmi-quick-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M11 3h1.5l5 5-3.6 3.6 3.6 3.6-5 5H11v-6.4l-3.3 3.3-1.4-1.4 4.1-4.1-4.1-4.1 1.4-1.4L11 9.4V3Zm2 4.2v3.1L14.6 8.7 13 7.2Zm0 6.5v3.1l1.6-1.5-1.6-1.6Z" />
+          </svg>
+        </span>
+        <span class="hmi-quick-label">蓝牙</span>
+      </button>
+      <button class="hmi-quick-tile" type="button" data-quick-action="drive-mode" data-interaction-target="drive-mode">
+        <span class="hmi-quick-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 13a7 7 0 1 1 14 0v4H5v-4Zm2 2h10v-2a5 5 0 0 0-10 0v2Zm5-7 3.8 4.2-1.5 1.3L12 11l-2.3 2.5-1.5-1.3L12 8Z" />
+          </svg>
+        </span>
+        <span class="hmi-quick-label">驾驶模式</span>
+      </button>
+      <button class="hmi-quick-tile is-active" type="button" data-quick-action="camera" data-interaction-target="camera">
+        <span class="hmi-quick-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 7h3l1.2-2h5.6L16 7h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm7 9a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
+          </svg>
+        </span>
+        <span class="hmi-quick-label">影像</span>
+      </button>
+    </div>
+
+    <div class="hmi-quick-sliders" data-quick-panel-section="sliders">
+      <label class="hmi-quick-slider" data-quick-action="brightness" data-interaction-target="brightness">
+        <span>亮度</span>
+        <span class="hmi-slider-track"><span style="width: 68%"></span></span>
+      </label>
+      <label class="hmi-quick-slider" data-quick-action="volume" data-interaction-target="volume">
+        <span>音量</span>
+        <span class="hmi-slider-track"><span style="width: 42%"></span></span>
+      </label>
+    </div>
+
+    <div class="hmi-quick-status" data-quick-panel-section="status">
+      <button class="hmi-quick-status-card" type="button" data-quick-action="energy" data-interaction-target="energy">
+        <span>续航</span>
+        <strong>486 km</strong>
+      </button>
+      <button class="hmi-quick-status-card" type="button" data-quick-action="tire-pressure" data-interaction-target="tire-pressure">
+        <span>胎压</span>
+        <strong>正常</strong>
+      </button>
+    </div>
+  </section>
+</div>
+
+<style>
+  .hmi-overlay-quick-panel-source {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 18px 30px;
+    color: #f7f9fc;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+    --quick-panel-mask-color: rgba(7, 10, 16, 0.48);
+    --quick-panel-backdrop-blur: 12px;
+    --quick-panel-animation-duration: 180ms;
+  }
+
+  .hmi-quick-panel-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--quick-panel-mask-color);
+    backdrop-filter: blur(var(--quick-panel-backdrop-blur));
+  }
+
+  .hmi-quick-panel-sheet {
+    width: min(760px, 100%);
+    box-sizing: border-box;
+    position: relative;
+    display: grid;
+    gap: 18px;
+    padding: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 22px;
+    background: rgba(16, 22, 34, 0.96);
+    box-shadow: 0 28px 72px rgba(0, 0, 0, 0.34);
+    transition:
+      opacity var(--quick-panel-animation-duration) ease,
+      transform var(--quick-panel-animation-duration) ease;
+  }
+
+  .hmi-quick-panel-header,
+  .hmi-quick-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .hmi-quick-panel-title {
+    font-size: 22px;
+    font-weight: 650;
+    line-height: 1;
+  }
+
+  .hmi-quick-panel-subtitle {
+    margin-top: 8px;
+    color: rgba(247, 249, 252, 0.58);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .hmi-quick-panel-close {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font: 500 24px/1 "PingFang SC", sans-serif;
+    cursor: pointer;
+  }
+
+  .hmi-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .hmi-quick-tile,
+  .hmi-quick-status-card {
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f7f9fc;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .hmi-quick-tile {
+    height: 92px;
+    display: grid;
+    place-items: center;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .hmi-quick-tile.is-active {
+    background: #2f64ff;
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .hmi-quick-icon {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+  }
+
+  .hmi-quick-icon svg {
+    width: 25px;
+    height: 25px;
+    display: block;
+    fill: currentColor;
+  }
+
+  .hmi-quick-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .hmi-quick-sliders {
+    display: grid;
+    gap: 12px;
+  }
+
+  .hmi-quick-slider {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 58px 1fr;
+    align-items: center;
+    gap: 14px;
+    color: rgba(247, 249, 252, 0.82);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .hmi-slider-track {
+    height: 10px;
+    box-sizing: border-box;
+    display: block;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .hmi-slider-track span {
+    height: 100%;
+    display: block;
+    border-radius: inherit;
+    background: #55d68b;
+  }
+
+  .hmi-quick-status-card {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 15px 16px;
+    text-align: left;
+  }
+
+  .hmi-quick-status-card span {
+    color: rgba(247, 249, 252, 0.62);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .hmi-quick-status-card strong {
+    font-size: 16px;
+    font-weight: 650;
+  }
+</style>

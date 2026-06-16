@@ -108,6 +108,13 @@ src/builtin-components/
 ## 当前已接入的内置组件
 
 - `segmented-control`：分段选择器，路径 `src/builtin-components/segmented-control/`
+- `status-pill`：状态标签，路径 `src/builtin-components/status-pill/`
+- `setting-row`：设置开关行，路径 `src/builtin-components/setting-row/`
+- `primary-button`：主按钮，路径 `src/builtin-components/primary-button/`
+- `system-status-bar`：状态栏，路径 `src/builtin-components/system-status-bar/`
+- `system-bottom-dock`：底部 Dock，路径 `src/builtin-components/system-bottom-dock/`
+- `global-modal`：全局弹窗，路径 `src/builtin-components/global-modal/`
+- `overlay-quick-panel`：快捷控制面板，路径 `src/builtin-components/overlay-quick-panel/`
 
 ## 后续扩展规则
 

@@ -1,0 +1,10 @@
+{
+  "id": "primary-button",
+  "name": "主按钮",
+  "category": "基础控件",
+  "kind": "htmlComponent",
+  "width": 156,
+  "height": 52,
+  "badge": "内置",
+  "description": "车机 HMI 常用主行动按钮，保留按下反馈。"
+}

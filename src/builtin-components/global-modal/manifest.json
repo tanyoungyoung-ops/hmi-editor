@@ -1,0 +1,10 @@
+{
+  "id": "global-modal",
+  "name": "全局弹窗",
+  "category": "Overlay",
+  "kind": "htmlComponent",
+  "width": 960,
+  "height": 540,
+  "badge": "内置",
+  "description": "车机覆盖层弹窗模板，预留模块、标题、正文和按钮字段，便于弹窗库数据渲染。"
+}

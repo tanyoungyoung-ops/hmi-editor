@@ -1,0 +1,10 @@
+{
+  "id": "overlay-quick-panel",
+  "name": "快捷控制面板",
+  "category": "Overlay",
+  "kind": "htmlComponent",
+  "width": 960,
+  "height": 540,
+  "badge": "内置",
+  "description": "车机状态栏下拉打开的 Overlay 快捷控制面板模板，预留可编辑容器、快捷项、滑杆、状态卡、动画和蒙版配置标记。"
+}

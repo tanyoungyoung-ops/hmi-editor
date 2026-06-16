@@ -1,0 +1,10 @@
+{
+  "id": "setting-row",
+  "name": "设置开关行",
+  "category": "列表控件",
+  "kind": "htmlComponent",
+  "width": 560,
+  "height": 82,
+  "badge": "内置",
+  "description": "车机 HMI 设置页常用标题、副标题和开关组合行。"
+}
